@@ -1037,5 +1037,5 @@ wjson(os.path.join(ROOT, f"{NAME}.pbip"), {
     "$schema": "https://developer.microsoft.com/json-schemas/fabric/pbip/pbipProperties/1.0.0/schema.json",
     "version": "1.0", "artifacts": [{"report": {"path": f"{NAME}.Report"}}],
     "settings": {"enableAutoRecovery": True}})
-write(os.path.join(ROOT, ".gitignore"), "**/.pbi/localSettings.json\n**/.pbi/cache.abf\n")
+write(os.path.join(ROOT, ".gitignore"), "**/.pbi/localSettings.json\n**/.pbi/cache.abf\n*.bak_*\n")
 print("pages", len(pages), "visuals", sum(len(p.visuals) for p in pages), "measures", len(MEAS))
