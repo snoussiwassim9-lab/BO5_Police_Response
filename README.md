@@ -10,8 +10,8 @@ Without them, Refresh fails with *"The key didn't match any rows in the table"*.
    If the database is not called `DW_RoadSafety`, change the `USE` line at the top first.
 2. Optional: run `sql/check_BO5.sql` to compare the warehouse with staging.
 3. Double-click `BO5_Police_Response.pbip`, then go to **Transform data → Edit parameters**.
-   The defaults (Server `localhost`, Database `DW_RoadSafety`) work when the warehouse is on the same PC as Power BI.
-   Change **Server** only for a warehouse on another PC or a named instance (e.g. `MYPC\SQLEXPRESS`).
+   The defaults are Server `SELIM` (the integration PC) and Database `DW_RoadSafety`.
+   On any other PC that holds the warehouse, set **Server** to `localhost` (or `MYPC\SQLEXPRESS` for a named instance).
 4. Click **Apply changes**, then **Refresh**.
 5. To share a single file: File → Save as → `.pbix`.
 

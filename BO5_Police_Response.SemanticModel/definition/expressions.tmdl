@@ -1,5 +1,5 @@
 /// SQL Server instance that holds the warehouse, e.g. MYPC or MYPC\SQLEXPRESS
-expression Server = "localhost" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+expression Server = "SELIM" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
 	lineageTag: af4a1d25-b59f-8717-21d0-a1bef6374249
 
 	annotation PBI_ResultType = Text
