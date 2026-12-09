@@ -2,18 +2,14 @@
 
 Power BI project (PBIP) for business objective BO5: *Understand which collisions police officers attend, and where attendance is lacking.*
 
-## Open it on another PC (integration)
-The report reads the views of schema `bi`, not the `dbo` tables directly. Those views do not exist in a freshly loaded warehouse.
-Without them, Refresh fails with *"The key didn't match any rows in the table"*.
-1. In SSMS, connected to the server that holds the loaded warehouse, run `sql/bi_layer_BO5.sql`.
-   It only adds schema `bi` (lookup tables + views) and never changes `dbo`. It can be run again safely.
-   If the database is not called `DW_RoadSafety`, change the `USE` line at the top first.
-2. Optional: run `sql/check_BO5.sql` to compare the warehouse with staging.
-3. Double-click `BO5_Police_Response.pbip`, then go to **Transform data → Edit parameters**.
+## Open it
+The report reads only the original warehouse tables (`DW_RoadSafety`, schema `dbo`: `Fact_Collision`, `Dim_Date`, `Dim_Time`, `Dim_Location`, `Dim_Road`, `Dim_Conditions`, `Dim_Severity`), as loaded by the ETL-MASTER project.
+Nothing has to be created in the warehouse. Code labels (e.g. `1` → Fatal) and the police force map outlines are stored inside the model.
+1. Close Power BI Desktop, then `git pull`.
+2. Double-click `BO5_Police_Response.pbip` and click **Refresh**.
    The defaults are Server `SELIM` (the integration PC) and Database `DW_RoadSafety`.
-   On any other PC that holds the warehouse, set **Server** to `localhost` (or `MYPC\SQLEXPRESS` for a named instance).
-4. Click **Apply changes**, then **Refresh**.
-5. To share a single file: File → Save as → `.pbix`.
+   On another PC: **Transform data → Edit parameters**, set **Server** (`localhost`, or `MYPC\SQLEXPRESS` for a named instance), **Apply changes**, **Refresh**.
+3. To share a single file: File → Save as → `.pbix`.
 
 ## Pages
 | Page | Question it answers |
@@ -23,16 +19,16 @@ Without them, Refresh fails with *"The key didn't match any rows in the table"*.
 | 3 · When & which | At what times and for which collisions is attendance lacking? (weekday × hour heatmap, urban/rural, light, weather, speed limit) |
 
 ## Definitions (also shown when hovering a measure in the Data pane)
-- **Attendance rate** = attended ÷ collisions reported at the scene. Self-reported collisions are excluded.
+- **Attendance rate** = attended ÷ collisions reported at the scene. Self-reported collisions are excluded when the warehouse records them.
 - **KSI attendance rate** = the same, weighted by adjusted severity (fatal = 1, otherwise the adjusted probability of a serious injury).
 - **Gap between forces** = highest − lowest force rate, forces with at least 200 collisions reported at the scene.
 - Colours: purple = above the comparison, coral = below, lilac grey = within 3 points.
 
-## Data pipeline it relies on
-- `ETL-MASTER/DW_Load.dtsx`: `police_attended` = 1 (attended), 0 (not attended), NULL (self-reported).
-- `sql/bi_layer_BO5.sql` (copy of `ETL-MASTER/SQL-KIT/bi_layer_BO5.sql`): decoded labels, force outlines and the `bi` views.
-- `sql/check_BO5.sql`: checks after each load.
+## Self-reported collisions depend on the warehouse version
+- Original `DW_Load.dtsx`: `police_attended` = 1 (attended) or 0 (everything else). Self-reported collisions count as not attended, so the rate is about 69% every year. The summary text says so.
+- Updated `DW_Load.dtsx` (BO5 fix): 1 / 0 / NULL (NULL = self-reported). The report then leaves them out of the rate, which rises from 76% (2020) to 88% (2024).
+The report works with both; nothing has to be changed in Power BI.
 
 ## Rebuild the project files
-`python tools/build_pbip.py` regenerates the semantic model and the report.
+`python tools/build_pbip.py` regenerates the semantic model and the report (labels come from `tools/ref_data.json`).
 Changes made in Power BI Desktop are lost if you rebuild, so pick one way of editing.

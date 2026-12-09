@@ -42,11 +42,10 @@ table Time
 		mode: import
 		source =
 				let
-				    Source = Sql.Databases(Server),
-				    #"Navigation 1" = Source{[Name = Database]}[Data],
-				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Time"]}[Data],
-				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"time_key", "date_key", "hour", "time_band"})
+				    Source = Sql.Database(Server, Database),
+				    Data = Source{[Schema = "dbo", Item = "Dim_Time"]}[Data],
+				    Result = Table.SelectColumns(Data, {"time_key", "date_key", "hour", "time_band"})
 				in
-				    #"Removed Other Columns"
+				    Result
 
 	annotation PBI_ResultType = Table

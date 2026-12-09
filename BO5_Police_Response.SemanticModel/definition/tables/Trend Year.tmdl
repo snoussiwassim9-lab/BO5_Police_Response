@@ -15,12 +15,11 @@ table 'Trend Year'
 		mode: import
 		source =
 				let
-				    Source = Sql.Databases(Server),
-				    #"Navigation 1" = Source{[Name = Database]}[Data],
-				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Date"]}[Data],
-				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"year"}),
-				    #"Removed Duplicates" = Table.Distinct(#"Removed Other Columns")
+				    Source = Sql.Database(Server, Database),
+				    Data = Source{[Schema = "dbo", Item = "Dim_Date"]}[Data],
+				    Years = Table.Distinct(Table.SelectColumns(Data, {"year"})),
+				    Result = Table.SelectColumns(Years, {"year"})
 				in
-				    #"Removed Duplicates"
+				    Result
 
 	annotation PBI_ResultType = Table

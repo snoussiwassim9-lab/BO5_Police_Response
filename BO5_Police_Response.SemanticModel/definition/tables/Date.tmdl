@@ -1,4 +1,4 @@
-/// Calendar of the collision date.
+/// Calendar of the collision date (dbo.Dim_Date).
 table Date
 	lineageTag: ba44e280-f6e2-47ec-d4de-bc2d8c1bd744
 
@@ -77,11 +77,14 @@ table Date
 		mode: import
 		source =
 				let
-				    Source = Sql.Databases(Server),
-				    #"Navigation 1" = Source{[Name = Database]}[Data],
-				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Date"]}[Data],
-				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"date_key", "full_date", "year", "month", "month_name", "weekday_sort", "weekday_name", "day_type"})
+				    Source = Sql.Database(Server, Database),
+				    Data = Source{[Schema = "dbo", Item = "Dim_Date"]}[Data],
+				    MonthName = Table.AddColumn(Data, "month_name", each {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}{[month] - 1}, type text),
+				    WeekdaySort = Table.AddColumn(MonthName, "weekday_sort", each Date.DayOfWeek([full_date], Day.Monday) + 1, Int64.Type),
+				    WeekdayName = Table.AddColumn(WeekdaySort, "weekday_name", each {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}{[weekday_sort] - 1}, type text),
+				    DayType = Table.AddColumn(WeekdayName, "day_type", each if [weekday_sort] >= 6 then "Weekend" else "Weekday", type text),
+				    Result = Table.SelectColumns(DayType, {"date_key", "full_date", "year", "month", "month_name", "weekday_sort", "weekday_name", "day_type"})
 				in
-				    #"Removed Other Columns"
+				    Result
 
 	annotation PBI_ResultType = Table

@@ -1,4 +1,4 @@
-/// One row per collision, from DW_RoadSafety.dbo.Fact_Collision (via bi.vw_Fact_Collision).
+/// One row per collision group, from DW_RoadSafety.dbo.Fact_Collision.
 table 'Fact Collision'
 	lineageTag: 66ef48b3-37eb-48dc-7750-50acf9fd9fa2
 
@@ -108,11 +108,17 @@ table 'Fact Collision'
 		mode: import
 		source =
 				let
-				    Source = Sql.Databases(Server),
-				    #"Navigation 1" = Source{[Name = Database]}[Data],
-				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Fact_Collision"]}[Data],
-				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"time_key", "location_key", "road_key", "conditions_key", "severity_key", "collision_count", "police_attended", "attendance_status", "attendance_sort", "ksi_weight", "is_covid_year"})
+				    Source = Sql.Database(Server, Database),
+				    Data = Source{[Schema = "dbo", Item = "Fact_Collision"]}[Data],
+				    Sev = Table.Buffer(Source{[Schema = "dbo", Item = "Dim_Severity"]}[Data]),
+				    SevCode = Record.FromList(List.Transform(Sev[severity_code], each Text.Trim(Text.From(_))), List.Transform(Sev[severity_key], Text.From)),
+				    Pa = Table.AddColumn(Data, "pa", each if [police_attended] = null then null else Number.From([police_attended]), Int64.Type),
+				    Status = Table.AddColumn(Pa, "attendance_status", each if [pa] = 1 then "Attended" else if [pa] = 0 then "Not attended" else "Self-reported", type text),
+				    StatusSort = Table.AddColumn(Status, "attendance_sort", each if [pa] = 1 then 1 else if [pa] = 0 then 2 else 3, Int64.Type),
+				    Ksi = Table.AddColumn(StatusSort, "ksi_weight", each if Record.FieldOrDefault(SevCode, Text.From([severity_key]), "") = "1" then [collision_count] else if [collision_adjusted_severity_serious] = null then 0 else [collision_adjusted_severity_serious], type number),
+				    Out = Table.RenameColumns(Table.RemoveColumns(Ksi, {"police_attended"}), {{"pa", "police_attended"}}),
+				    Result = Table.SelectColumns(Out, {"time_key", "location_key", "road_key", "conditions_key", "severity_key", "collision_count", "police_attended", "attendance_status", "attendance_sort", "ksi_weight", "is_covid_year"})
 				in
-				    #"Removed Other Columns"
+				    Result
 
 	annotation PBI_ResultType = Table

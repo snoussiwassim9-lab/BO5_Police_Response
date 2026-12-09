@@ -1,4 +1,4 @@
-/// Collision severity: Fatal, Serious or Slight.
+/// Collision severity: Fatal, Serious or Slight (dbo.Dim_Severity).
 table Severity
 	lineageTag: d0051088-2edb-8214-9e77-f0aee56de797
 
@@ -41,11 +41,12 @@ table Severity
 		mode: import
 		source =
 				let
-				    Source = Sql.Databases(Server),
-				    #"Navigation 1" = Source{[Name = Database]}[Data],
-				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Severity"]}[Data],
-				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"severity_key", "severity_sort", "severity_label", "ksi_group"})
+				    Source = Sql.Database(Server, Database),
+				    Data = Source{[Schema = "dbo", Item = "Dim_Severity"]}[Data],
+				    SevSort = Table.AddColumn(Data, "severity_sort", each Number.From(Text.Trim([severity_code])), Int64.Type),
+				    Ksi = Table.AddColumn(SevSort, "ksi_group", each if List.Contains({"1", "2"}, Text.Trim([severity_code])) then "KSI" else "Slight", type text),
+				    Result = Table.SelectColumns(Ksi, {"severity_key", "severity_sort", "severity_label", "ksi_group"})
 				in
-				    #"Removed Other Columns"
+				    Result
 
 	annotation PBI_ResultType = Table

@@ -4,7 +4,7 @@ expression Server = "SELIM" meta [IsParameterQuery=true, Type="Text", IsParamete
 
 	annotation PBI_ResultType = Text
 
-/// Warehouse database; it must contain the [bi] views from SQL-KIT/bi_layer_BO5.sql
+/// Warehouse database (the original dbo tables loaded by ETL-MASTER; nothing extra is needed)
 expression Database = "DW_RoadSafety" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
 	lineageTag: 8b1cea57-edad-219b-d84b-01726a63ad31
 

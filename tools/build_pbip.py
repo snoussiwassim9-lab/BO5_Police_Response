@@ -2,7 +2,7 @@
 
 Run:  python build_pbip.py
 Writes next to this tools folder: BO5_Police_Response.pbip, *.SemanticModel, *.Report.
-The data comes from the [bi] views of DW_RoadSafety (see SQL-KIT/bi_layer_BO5.sql in the ETL project).
+The data comes only from the original dbo tables of DW_RoadSafety; code labels and force outlines are embedded (tools/ref_data.json).
 """
 import json, os, re, shutil, sys, uuid, hashlib
 
@@ -72,23 +72,53 @@ def q(name):
 
 SERVER, DATABASE = "SELIM", "DW_RoadSafety"   # the integrator's SQL Server; use "localhost" on any other PC that holds the warehouse
 
-def m_partition(table, view, select_cols, extra=None):
-    # Same navigation pattern Power BI Desktop itself writes for SQL Server
-    lines = [
-        "let",
-        # Server and Database are Power Query parameters (expressions.tmdl): Transform data > Edit parameters
-        '    Source = Sql.Databases(Server),',
-        '    #"Navigation 1" = Source{[Name = Database]}[Data],',
-        f'    #"Navigation 2" = #"Navigation 1"{{[Schema = "bi", Item = "{view}"]}}[Data],',
-        '    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {' + ", ".join(f'"{c}"' for c in select_cols) + "})" + ("," if extra else ""),
-    ]
-    if extra:
-        lines.append(f"    {extra}")
-    lines += ["in", "    " + ('#"Removed Duplicates"' if extra else '#"Removed Other Columns"')]
+# The model reads ONLY the original warehouse tables (schema dbo), as loaded by the team's ETL-MASTER project.
+# Nothing has to be created in the warehouse. Code labels and force outlines live in the model (see REF below).
+def dw(item):
+    # Server and Database are Power Query parameters (expressions.tmdl): Transform data > Edit parameters
+    return ['Source = Sql.Database(Server, Database)',
+            f'Data = Source{{[Schema = "dbo", Item = "{item}"]}}[Data]']
+
+# Code labels (DfT data guide) and force outlines, exported once to tools/ref_data.json. They are written INTO each
+# query that needs them: a query that both reads SQL Server and references another query can be stopped by
+# Power BI's privacy firewall ("rebuild this data combination") on a new PC.
+REF = json.load(open(os.path.join(ROOT, "tools", "ref_data.json"), encoding="utf-8"))
+
+def m_text(v):
+    v = str(v)
+    assert "#(" not in v
+    return '"' + v.replace('"', '""') + '"'
+
+def m_num(v):
+    return repr(float(v)) if isinstance(v, float) else str(v)
+
+def ref(field):
+    rows = [r for r in REF["ref_code"] if r["f"] == field]
+    assert rows, field
+    body = ", ".join(f"{{{m_text(r['c'])}, {m_text(r['l'])}, {m_text(r['s'])}, {r['o']}}}" for r in rows)
+    return f"Lookup(#table(type table [c = text, l = text, s = text, o = Int64.Type], {{{body}}}))"
+
+# Lookup(rows) returns a decoder: give it a warehouse value (code or label), get the row [c, l, s, o] or null
+LOOKUP = ('Lookup = (rows as table) => let ByCode = Record.FromList(Table.ToRecords(rows), rows[c]), '
+          'LabelRows = Table.Distinct(rows, {"l"}), ByLabel = Record.FromList(Table.ToRecords(LabelRows), LabelRows[l]) '
+          'in (v) => if v = null then null else let t = Text.Trim(Text.From(v)) in '
+          'Record.FieldOrDefault(ByCode, t, Record.FieldOrDefault(ByLabel, t, null))')
+
+FORCES = ("#table(type table [police_force_code = text, police_force_name = text, country = text, svg_path = text, "
+          "label_x = number, label_y = number], {"
+          + ", ".join(f"{{{m_text(r['c'])}, {m_text(r['n'])}, {m_text(r['k'])}, {m_text(r['p'])}, {m_num(r['x'])}, {m_num(r['y'])}}}"
+                      for r in REF["forces"]) + "})")
+FORCE_BY_NAME = ("Record.FromList({" + ", ".join(m_text(r["c"]) for r in REF["forces"]) + "}, {"
+                 + ", ".join(m_text(r["n"]) for r in REF["forces"]) + "})")
+
+def m_partition(table, steps, select_cols):
+    last = steps[-1].split(" = ", 1)[0]
+    steps = steps + [f'Result = Table.SelectColumns({last}, {{' + ", ".join(f'"{c}"' for c in select_cols) + "})"]
+    lines = ["let"] + [f"    {s}," for s in steps[:-1]] + [f"    {steps[-1]}", "in", "    Result"]
     body = "\n".join(f"{T*4}{l}" for l in lines)
     return f"{T}partition {q(table)} = m\n{T*2}mode: import\n{T*2}source =\n{body}\n"
 
-def table(name, columns, view, desc=None, extra=None, hidden=False):
+def table(name, columns, steps, desc=None, hidden=False):
     srcs = [c[1] for c in columns]
     lowered = [c[0].lower() for c in columns]
     dupes = {n for n in lowered if lowered.count(n) > 1}
@@ -105,13 +135,100 @@ def table(name, columns, view, desc=None, extra=None, hidden=False):
         n, s, dt = c[0], c[1], c[2]
         kw = c[3] if len(c) > 3 else {}
         out.append(col(n, s, dt, **kw))
-    out.append(m_partition(name, view, srcs, extra))
+    out.append(m_partition(name, steps, srcs))
     out.append(f"{T}annotation PBI_ResultType = Table")
     out.append("")
     return "\n".join(out)
 
 H = {"hidden": True}
 tables = {}
+
+def add(step, prev, col, expr, typ):
+    return f'{step} = Table.AddColumn({prev}, "{col}", each {expr}, {typ})'
+
+def label(fn, raw, part="s"):   # decoded label, or the raw value when the code is unknown
+    return f'let r = {fn}([{raw}]) in if r = null then [{raw}] else Record.Field(r, "{part}")'
+
+def sort(fn, raw):
+    return f'let r = {fn}([{raw}]) in if r = null then 999 else r[o]'
+
+def code(fn, raw):              # the STATS19 code, also when the warehouse stores the label
+    return f'(let r = {fn}([{raw}]) in if r <> null then r[c] else if [{raw}] = null then "" else Text.Trim([{raw}]))'
+
+def text_list(items):
+    return "{" + ", ".join(f'"{x}"' for x in items) + "}"
+
+# police_attended: 1 = attended, 0 = not attended, blank = self-reported. A warehouse loaded by the original
+# DW_Load.dtsx stores self-reported collisions as 0 (it has no blank); the report then counts them as not attended.
+FACT_STEPS = dw("Fact_Collision") + [
+    'Sev = Table.Buffer(Source{[Schema = "dbo", Item = "Dim_Severity"]}[Data])',
+    'SevCode = Record.FromList(List.Transform(Sev[severity_code], each Text.Trim(Text.From(_))), List.Transform(Sev[severity_key], Text.From))',
+    add("Pa", "Data", "pa", "if [police_attended] = null then null else Number.From([police_attended])", "Int64.Type"),
+    add("Status", "Pa", "attendance_status", 'if [pa] = 1 then "Attended" else if [pa] = 0 then "Not attended" else "Self-reported"', "type text"),
+    add("StatusSort", "Status", "attendance_sort", "if [pa] = 1 then 1 else if [pa] = 0 then 2 else 3", "Int64.Type"),
+    add("Ksi", "StatusSort", "ksi_weight",
+        'if Record.FieldOrDefault(SevCode, Text.From([severity_key]), "") = "1" then [collision_count] '
+        'else if [collision_adjusted_severity_serious] = null then 0 else [collision_adjusted_severity_serious]', "type number"),
+    'Out = Table.RenameColumns(Table.RemoveColumns(Ksi, {"police_attended"}), {{"pa", "police_attended"}})',
+]
+
+DATE_STEPS = dw("Dim_Date") + [
+    add("MonthName", "Data", "month_name", text_list("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()) + "{[month] - 1}", "type text"),
+    add("WeekdaySort", "MonthName", "weekday_sort", "Date.DayOfWeek([full_date], Day.Monday) + 1", "Int64.Type"),
+    add("WeekdayName", "WeekdaySort", "weekday_name", text_list("Mon Tue Wed Thu Fri Sat Sun".split()) + "{[weekday_sort] - 1}", "type text"),
+    add("DayType", "WeekdayName", "day_type", 'if [weekday_sort] >= 6 then "Weekend" else "Weekday"', "type text"),
+]
+
+LOCATION_STEPS = dw("Dim_Location") + [
+    LOOKUP,
+    'LA = ' + ref("local_authority_ons_district"),
+    'UR = ' + ref("urban_or_rural_area"),
+    'ForceByName = ' + FORCE_BY_NAME,
+    add("Force", "Data", "police_force_code",
+        'let v = if [police_force] = null then "" else Text.Trim([police_force]) in Record.FieldOrDefault(ForceByName, v, v)', "type text"),
+    add("LocalAuthority", "Force", "local_authority", label("LA", "local_authority_ons_district", "l"), "type text"),
+    add("Urban", "LocalAuthority", "urban_or_rural", label("UR", "urban_or_rural_area"), "type text"),
+    add("UrbanSort", "Urban", "urban_or_rural_sort", sort("UR", "urban_or_rural_area"), "Int64.Type"),
+]
+
+ROAD_STEPS = dw("Dim_Road") + [
+    LOOKUP,
+    'RC = ' + ref("first_road_class"), 'RT = ' + ref("road_type"), 'SL = ' + ref("speed_limit"),
+    add("RoadClass", "Data", "road_class", label("RC", "first_road_class"), "type text"),
+    add("RoadClassSort", "RoadClass", "road_class_sort", sort("RC", "first_road_class"), "Int64.Type"),
+    add("RoadType", "RoadClassSort", "road_type_label", label("RT", "road_type"), "type text"),
+    add("RoadTypeSort", "RoadType", "road_type_sort", sort("RT", "road_type"), "Int64.Type"),
+    add("Speed", "RoadTypeSort", "speed_limit_label", label("SL", "speed_limit"), "type text"),
+    add("SpeedSort", "Speed", "speed_limit_sort", sort("SL", "speed_limit"), "Int64.Type"),
+    'Out = Table.RenameColumns(Table.RemoveColumns(SpeedSort, {"road_type", "speed_limit"}), '
+    '{{"road_type_label", "road_type"}, {"speed_limit_label", "speed_limit"}})',
+]
+
+CONDITIONS_STEPS = dw("Dim_Conditions") + [
+    LOOKUP,
+    'LC = ' + ref("light_conditions"), 'WC = ' + ref("weather_conditions"), 'RS = ' + ref("road_surface_conditions"),
+    add("Light", "Data", "light_label", label("LC", "light_conditions"), "type text"),
+    add("LightSort", "Light", "light_sort", sort("LC", "light_conditions"), "Int64.Type"),
+    add("LightGroup", "LightSort", "light_group",
+        f'let k = {code("LC", "light_conditions")} in if k = "1" then "Daylight" '
+        'else if List.Contains({"4", "5", "6", "7"}, k) then "Darkness" else "Missing"', "type text"),
+    add("Weather", "LightGroup", "weather_label", label("WC", "weather_conditions"), "type text"),
+    add("WeatherSort", "Weather", "weather_sort", sort("WC", "weather_conditions"), "Int64.Type"),
+    add("WeatherGroup", "WeatherSort", "weather_group",
+        f'let k = {code("WC", "weather_conditions")} in if List.Contains({{"1", "4"}}, k) then "Fine" '
+        'else if List.Contains({"2", "5"}, k) then "Rain" else if List.Contains({"3", "6"}, k) then "Snow" '
+        'else if k = "7" then "Fog or mist" else if k = "8" then "Other" else "Unknown"', "type text"),
+    add("Surface", "WeatherGroup", "road_surface", label("RS", "road_surface_conditions"), "type text"),
+    add("SurfaceSort", "Surface", "road_surface_sort", sort("RS", "road_surface_conditions"), "Int64.Type"),
+    'Out = Table.RenameColumns(Table.RemoveColumns(SurfaceSort, {"light_conditions", "weather_conditions"}), '
+    '{{"light_label", "light_conditions"}, {"weather_label", "weather_conditions"}})',
+]
+
+SEVERITY_STEPS = dw("Dim_Severity") + [
+    add("SevSort", "Data", "severity_sort", "Number.From(Text.Trim([severity_code]))", "Int64.Type"),
+    add("Ksi", "SevSort", "ksi_group", 'if List.Contains({"1", "2"}, Text.Trim([severity_code])) then "KSI" else "Slight"', "type text"),
+]
+
 tables["Fact Collision"] = table("Fact Collision", [
     ("time_key", "time_key", "int64", H),
     ("location_key", "location_key", "int64", H),
@@ -124,7 +241,7 @@ tables["Fact Collision"] = table("Fact Collision", [
     ("attendance_sort", "attendance_sort", "int64", H),
     ("ksi_weight", "ksi_weight", "double", {"hidden": True, "desc": "Adjusted KSI weight: 1 for a fatal collision, otherwise the adjusted probability that it was serious."}),
     ("is_covid_year", "is_covid_year", "boolean", H),
-], "vw_Fact_Collision", "One row per collision, from DW_RoadSafety.dbo.Fact_Collision (via bi.vw_Fact_Collision).")
+], FACT_STEPS, "One row per collision group, from DW_RoadSafety.dbo.Fact_Collision.")
 
 tables["Date"] = table("Date", [
     ("date_key", "date_key", "int64", H),
@@ -135,14 +252,14 @@ tables["Date"] = table("Date", [
     ("weekday_sort", "weekday_sort", "int64", H),
     ("Weekday", "weekday_name", "string", {"sort_by": "weekday_sort"}),
     ("Day type", "day_type", "string"),
-], "vw_Dim_Date", "Calendar of the collision date.")
+], DATE_STEPS, "Calendar of the collision date (dbo.Dim_Date).")
 
 tables["Time"] = table("Time", [
     ("time_key", "time_key", "int64", H),
     ("date_key", "date_key", "int64", H),
     ("Hour", "hour", "int64", {"fmt": "0", "desc": "Hour of the day when the collision happened (0 = midnight to 00:59)."}),
     ("Time band", "time_band", "string"),
-], "vw_Dim_Time", "Time of day of the collision. Linked to Date (snowflake, as in the warehouse).")
+], dw("Dim_Time"), "Time of day of the collision. Linked to Date (snowflake, as in the warehouse).")
 
 tables["Location"] = table("Location", [
     ("location_key", "location_key", "int64", H),
@@ -150,7 +267,7 @@ tables["Location"] = table("Location", [
     ("Local authority", "local_authority", "string"),
     ("urban_or_rural_sort", "urban_or_rural_sort", "int64", H),
     ("Urban or rural", "urban_or_rural", "string", {"sort_by": "urban_or_rural_sort"}),
-], "vw_Dim_Location", "Where the collision happened.")
+], LOCATION_STEPS, "Where the collision happened (dbo.Dim_Location).")
 
 tables["Police Force"] = table("Police Force", [
     ("police_force_code", "police_force_code", "string", H),
@@ -159,7 +276,7 @@ tables["Police Force"] = table("Police Force", [
     ("svg_path", "svg_path", "string", H),
     ("label_x", "label_x", "double", H),
     ("label_y", "label_y", "double", H),
-], "vw_Police_Force", "The 44 police forces of Great Britain, with the outline used by the map.")
+], ["Data = " + FORCES], "The 44 police forces of Great Britain, with the outline used by the map.")
 
 tables["Road"] = table("Road", [
     ("road_key", "road_key", "int64", H),
@@ -169,7 +286,7 @@ tables["Road"] = table("Road", [
     ("Road type", "road_type", "string", {"sort_by": "road_type_sort"}),
     ("speed_limit_sort", "speed_limit_sort", "int64", H),
     ("Speed limit", "speed_limit", "string", {"sort_by": "speed_limit_sort"}),
-], "vw_Dim_Road", "Road where the collision happened.")
+], ROAD_STEPS, "Road where the collision happened (dbo.Dim_Road).")
 
 tables["Conditions"] = table("Conditions", [
     ("conditions_key", "conditions_key", "int64", H),
@@ -181,20 +298,19 @@ tables["Conditions"] = table("Conditions", [
     ("Weather group", "weather_group", "string"),
     ("road_surface_sort", "road_surface_sort", "int64", H),
     ("Road surface", "road_surface", "string", {"sort_by": "road_surface_sort"}),
-], "vw_Dim_Conditions", "Light, weather and road surface at the time of the collision.")
+], CONDITIONS_STEPS, "Light, weather and road surface at the time of the collision.")
 
 tables["Severity"] = table("Severity", [
     ("severity_key", "severity_key", "int64", H),
     ("severity_sort", "severity_sort", "int64", H),
     ("Severity", "severity_label", "string", {"sort_by": "severity_sort"}),
     ("KSI group", "ksi_group", "string"),
-], "vw_Dim_Severity", "Collision severity: Fatal, Serious or Slight.")
+], SEVERITY_STEPS, "Collision severity: Fatal, Serious or Slight (dbo.Dim_Severity).")
 
 tables["Trend Year"] = table("Trend Year", [
     ("Year", "year", "int64", {"fmt": "0"}),
-], "vw_Dim_Date",
-    "Years for the trend charts. Not linked to the year slicer, so the trend always shows every year.",
-    extra='#"Removed Duplicates" = Table.Distinct(#"Removed Other Columns")')
+], dw("Dim_Date") + ['Years = Table.Distinct(Table.SelectColumns(Data, {"year"}))'],
+    "Years for the trend charts. Not linked to the year slicer, so the trend always shows every year.")
 
 # ---------------------------------------------------------------- measures
 F = "'Fact Collision'"
@@ -226,7 +342,7 @@ M("2 Rates", "KSI Attendance Rate", f"""
 		VAR SceneKSI = CALCULATE ( SUM ( {F}[ksi_weight] ), NOT ISBLANK ( {F}[police_attended] ) )
 		RETURN DIVIDE ( AttendedKSI, SceneKSI )""", "0.0%",
   "Attendance rate for collisions where someone was killed or seriously injured, using adjusted severity (fatal = 1, otherwise the adjusted probability of a serious injury).")
-M("2 Rates", "Self-Reported Share", "DIVIDE ( [Self-Reported], [Collisions] )", "0.0%",
+M("2 Rates", "Self-Reported Share", "DIVIDE ( [Self-Reported] + 0, [Collisions] )", "0.0%",
   "Share of all collisions that were self-reported (no officer expected).")
 M("2 Rates", "Not Attended Share", "DIVIDE ( [Not Attended], [Collisions] )", "0.0%",
   "Share of all collisions reported at the scene with no officer attending.")
@@ -421,8 +537,12 @@ M("8 Text", "Summary Core", f"""
 		-- context
 		VAR KSIText = IF ( NOT SevPicked && NOT ISBLANK ( KSI ), " When someone was killed or seriously injured, officers attended {PCT("KSI")}." )
 		VAR SelfText =
-			" " & FORMAT ( SelfRep, "0%", "en-US" )
-				& " of all collisions here were self-reported by the public, so no officer was expected; they are not counted in the rate."
+			IF (
+				SelfRep > 0,
+				" " & FORMAT ( SelfRep, "0%", "en-US" )
+					& " of all collisions here were self-reported by the public, so no officer was expected; they are not counted in the rate.",
+				" This warehouse does not record self-reported collisions separately, so they are counted as not attended."
+			)
 		VAR Low = [Lowest Force]
 		VAR LowText = IF ( NOT ForcePicked && NOT ISBLANK ( Low ), " Lowest attendance: " & Low & " ({PCT("[Lowest Force Rate]")})." )
 		RETURN
@@ -619,7 +739,7 @@ write(os.path.join(SM, "definition", "relationships.tmdl"), "\n".join(
 
 write(os.path.join(SM, "definition", "database.tmdl"), f"database\n{T}compatibilityLevel: 1600\n")
 PARAMS = [("Server", SERVER, "SQL Server instance that holds the warehouse, e.g. MYPC or MYPC\\SQLEXPRESS"),
-          ("Database", DATABASE, "Warehouse database; it must contain the [bi] views from SQL-KIT/bi_layer_BO5.sql")]
+          ("Database", DATABASE, "Warehouse database (the original dbo tables loaded by ETL-MASTER; nothing extra is needed)")]
 write(os.path.join(SM, "definition", "expressions.tmdl"), "\n".join(
     f"/// {desc}\n"
     f'expression {name} = "{value}" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]\n'

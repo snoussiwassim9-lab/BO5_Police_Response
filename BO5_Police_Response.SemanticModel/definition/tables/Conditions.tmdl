@@ -85,11 +85,23 @@ table Conditions
 		mode: import
 		source =
 				let
-				    Source = Sql.Databases(Server),
-				    #"Navigation 1" = Source{[Name = Database]}[Data],
-				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Conditions"]}[Data],
-				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"conditions_key", "light_sort", "light_conditions", "light_group", "weather_sort", "weather_conditions", "weather_group", "road_surface_sort", "road_surface"})
+				    Source = Sql.Database(Server, Database),
+				    Data = Source{[Schema = "dbo", Item = "Dim_Conditions"]}[Data],
+				    Lookup = (rows as table) => let ByCode = Record.FromList(Table.ToRecords(rows), rows[c]), LabelRows = Table.Distinct(rows, {"l"}), ByLabel = Record.FromList(Table.ToRecords(LabelRows), LabelRows[l]) in (v) => if v = null then null else let t = Text.Trim(Text.From(v)) in Record.FieldOrDefault(ByCode, t, Record.FieldOrDefault(ByLabel, t, null)),
+				    LC = Lookup(#table(type table [c = text, l = text, s = text, o = Int64.Type], {{"1", "Daylight", "Daylight", 1}, {"4", "Darkness - lights lit", "Dark, lit", 4}, {"5", "Darkness - lights unlit", "Dark, lights unlit", 5}, {"6", "Darkness - no lighting", "Dark, no lighting", 6}, {"7", "Darkness - lighting unknown", "Dark, lighting unknown", 7}, {"-1", "Missing", "Missing", 999}})),
+				    WC = Lookup(#table(type table [c = text, l = text, s = text, o = Int64.Type], {{"1", "Fine no high winds", "Fine", 1}, {"2", "Raining no high winds", "Rain", 2}, {"3", "Snowing no high winds", "Snow", 3}, {"4", "Fine + high winds", "Fine, high winds", 4}, {"5", "Raining + high winds", "Rain, high winds", 5}, {"6", "Snowing + high winds", "Snow, high winds", 6}, {"7", "Fog or mist", "Fog or mist", 7}, {"8", "Other", "Other", 8}, {"9", "Unknown", "Unknown", 9}, {"-1", "Missing", "Missing", 999}})),
+				    RS = Lookup(#table(type table [c = text, l = text, s = text, o = Int64.Type], {{"1", "Dry", "Dry", 1}, {"2", "Wet or damp", "Wet or damp", 2}, {"3", "Snow", "Snow", 3}, {"4", "Frost or ice", "Frost or ice", 4}, {"5", "Flood over 3cm. deep", "Flood", 5}, {"6", "Oil or diesel", "Oil or diesel", 6}, {"7", "Mud", "Mud", 7}, {"9", "unknown (self reported)", "unknown (self reported)", 9}, {"-1", "Missing", "Missing", 999}})),
+				    Light = Table.AddColumn(Data, "light_label", each let r = LC([light_conditions]) in if r = null then [light_conditions] else Record.Field(r, "s"), type text),
+				    LightSort = Table.AddColumn(Light, "light_sort", each let r = LC([light_conditions]) in if r = null then 999 else r[o], Int64.Type),
+				    LightGroup = Table.AddColumn(LightSort, "light_group", each let k = (let r = LC([light_conditions]) in if r <> null then r[c] else if [light_conditions] = null then "" else Text.Trim([light_conditions])) in if k = "1" then "Daylight" else if List.Contains({"4", "5", "6", "7"}, k) then "Darkness" else "Missing", type text),
+				    Weather = Table.AddColumn(LightGroup, "weather_label", each let r = WC([weather_conditions]) in if r = null then [weather_conditions] else Record.Field(r, "s"), type text),
+				    WeatherSort = Table.AddColumn(Weather, "weather_sort", each let r = WC([weather_conditions]) in if r = null then 999 else r[o], Int64.Type),
+				    WeatherGroup = Table.AddColumn(WeatherSort, "weather_group", each let k = (let r = WC([weather_conditions]) in if r <> null then r[c] else if [weather_conditions] = null then "" else Text.Trim([weather_conditions])) in if List.Contains({"1", "4"}, k) then "Fine" else if List.Contains({"2", "5"}, k) then "Rain" else if List.Contains({"3", "6"}, k) then "Snow" else if k = "7" then "Fog or mist" else if k = "8" then "Other" else "Unknown", type text),
+				    Surface = Table.AddColumn(WeatherGroup, "road_surface", each let r = RS([road_surface_conditions]) in if r = null then [road_surface_conditions] else Record.Field(r, "s"), type text),
+				    SurfaceSort = Table.AddColumn(Surface, "road_surface_sort", each let r = RS([road_surface_conditions]) in if r = null then 999 else r[o], Int64.Type),
+				    Out = Table.RenameColumns(Table.RemoveColumns(SurfaceSort, {"light_conditions", "weather_conditions"}), {{"light_label", "light_conditions"}, {"weather_label", "weather_conditions"}}),
+				    Result = Table.SelectColumns(Out, {"conditions_key", "light_sort", "light_conditions", "light_group", "weather_sort", "weather_conditions", "weather_group", "road_surface_sort", "road_surface"})
 				in
-				    #"Removed Other Columns"
+				    Result
 
 	annotation PBI_ResultType = Table

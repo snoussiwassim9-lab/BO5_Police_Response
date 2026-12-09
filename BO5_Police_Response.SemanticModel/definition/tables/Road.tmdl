@@ -1,4 +1,4 @@
-/// Road where the collision happened.
+/// Road where the collision happened (dbo.Dim_Road).
 table Road
 	lineageTag: 717ab6af-ea22-2c46-e78a-9cc03647c491
 
@@ -69,11 +69,21 @@ table Road
 		mode: import
 		source =
 				let
-				    Source = Sql.Databases(Server),
-				    #"Navigation 1" = Source{[Name = Database]}[Data],
-				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Road"]}[Data],
-				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"road_key", "road_class_sort", "road_class", "road_type_sort", "road_type", "speed_limit_sort", "speed_limit"})
+				    Source = Sql.Database(Server, Database),
+				    Data = Source{[Schema = "dbo", Item = "Dim_Road"]}[Data],
+				    Lookup = (rows as table) => let ByCode = Record.FromList(Table.ToRecords(rows), rows[c]), LabelRows = Table.Distinct(rows, {"l"}), ByLabel = Record.FromList(Table.ToRecords(LabelRows), LabelRows[l]) in (v) => if v = null then null else let t = Text.Trim(Text.From(v)) in Record.FieldOrDefault(ByCode, t, Record.FieldOrDefault(ByLabel, t, null)),
+				    RC = Lookup(#table(type table [c = text, l = text, s = text, o = Int64.Type], {{"1", "Motorway", "Motorway", 1}, {"2", "A(M)", "A(M)", 2}, {"3", "A", "A", 3}, {"4", "B", "B", 4}, {"5", "C", "C", 5}, {"6", "Unclassified", "Unclassified", 6}, {"-1", "Missing", "Missing", 999}})),
+				    RT = Lookup(#table(type table [c = text, l = text, s = text, o = Int64.Type], {{"1", "Roundabout", "Roundabout", 1}, {"2", "One way street", "One way street", 2}, {"3", "Dual carriageway", "Dual carriageway", 3}, {"6", "Single carriageway", "Single carriageway", 6}, {"7", "Slip road", "Slip road", 7}, {"9", "Unknown", "Unknown", 9}, {"12", "One way street/Slip road", "One way street/Slip road", 12}, {"-1", "Missing", "Missing", 999}})),
+				    SL = Lookup(#table(type table [c = text, l = text, s = text, o = Int64.Type], {{"20", "20 mph", "20 mph", 20}, {"30", "30 mph", "30 mph", 30}, {"40", "40 mph", "40 mph", 40}, {"50", "50 mph", "50 mph", 50}, {"60", "60 mph", "60 mph", 60}, {"70", "70 mph", "70 mph", 70}, {"99", "Unknown (self reported)", "Unknown (self reported)", 99}, {"-1", "Missing", "Missing", 999}})),
+				    RoadClass = Table.AddColumn(Data, "road_class", each let r = RC([first_road_class]) in if r = null then [first_road_class] else Record.Field(r, "s"), type text),
+				    RoadClassSort = Table.AddColumn(RoadClass, "road_class_sort", each let r = RC([first_road_class]) in if r = null then 999 else r[o], Int64.Type),
+				    RoadType = Table.AddColumn(RoadClassSort, "road_type_label", each let r = RT([road_type]) in if r = null then [road_type] else Record.Field(r, "s"), type text),
+				    RoadTypeSort = Table.AddColumn(RoadType, "road_type_sort", each let r = RT([road_type]) in if r = null then 999 else r[o], Int64.Type),
+				    Speed = Table.AddColumn(RoadTypeSort, "speed_limit_label", each let r = SL([speed_limit]) in if r = null then [speed_limit] else Record.Field(r, "s"), type text),
+				    SpeedSort = Table.AddColumn(Speed, "speed_limit_sort", each let r = SL([speed_limit]) in if r = null then 999 else r[o], Int64.Type),
+				    Out = Table.RenameColumns(Table.RemoveColumns(SpeedSort, {"road_type", "speed_limit"}), {{"road_type_label", "road_type"}, {"speed_limit_label", "speed_limit"}}),
+				    Result = Table.SelectColumns(Out, {"road_key", "road_class_sort", "road_class", "road_type_sort", "road_type", "speed_limit_sort", "speed_limit"})
 				in
-				    #"Removed Other Columns"
+				    Result
 
 	annotation PBI_ResultType = Table

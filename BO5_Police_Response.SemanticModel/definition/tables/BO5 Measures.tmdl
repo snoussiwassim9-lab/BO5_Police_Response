@@ -54,7 +54,7 @@ table 'BO5 Measures'
 		lineageTag: 1c533937-6030-0855-ab8a-b07c2c8898fb
 
 	/// Share of all collisions that were self-reported (no officer expected).
-	measure 'Self-Reported Share' = DIVIDE ( [Self-Reported], [Collisions] )
+	measure 'Self-Reported Share' = DIVIDE ( [Self-Reported] + 0, [Collisions] )
 		formatString: 0.0%
 		displayFolder: 2 Rates
 		lineageTag: bcbe91ff-f5a3-5882-e1fe-882ddbc346da
@@ -424,8 +424,12 @@ table 'BO5 Measures'
 			-- context
 			VAR _KSIText = IF ( NOT _SevPicked && NOT ISBLANK ( _KSI ), " When someone was killed or seriously injured, officers attended " & FORMAT ( _KSI, "0.0%", "en-US" ) & "." )
 			VAR _SelfText =
-				" " & FORMAT ( _SelfRep, "0%", "en-US" )
-					& " of all collisions here were self-reported by the public, so no officer was expected; they are not counted in the rate."
+				IF (
+					_SelfRep > 0,
+					" " & FORMAT ( _SelfRep, "0%", "en-US" )
+						& " of all collisions here were self-reported by the public, so no officer was expected; they are not counted in the rate.",
+					" This warehouse does not record self-reported collisions separately, so they are counted as not attended."
+				)
 			VAR _Low = [Lowest Force]
 			VAR _LowText = IF ( NOT _ForcePicked && NOT ISBLANK ( _Low ), " Lowest attendance: " & _Low & " (" & FORMAT ( [Lowest Force Rate], "0.0%", "en-US" ) & ")." )
 			RETURN
