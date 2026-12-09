@@ -10,7 +10,8 @@ Without them, Refresh fails with *"The key didn't match any rows in the table"*.
    If the database is not called `DW_RoadSafety`, change the `USE` line at the top first.
 2. Optional: run `sql/check_BO5.sql` to compare the warehouse with staging.
 3. Double-click `BO5_Police_Response.pbip`, then go to **Transform data → Edit parameters**.
-   Set **Server** to your SQL Server name, exactly as SSMS shows it (e.g. `MYPC` or `MYPC\SQLEXPRESS`), and **Database** to the warehouse name.
+   The defaults (Server `localhost`, Database `DW_RoadSafety`) work when the warehouse is on the same PC as Power BI.
+   Change **Server** only for a warehouse on another PC or a named instance (e.g. `MYPC\SQLEXPRESS`).
 4. Click **Apply changes**, then **Refresh**.
 5. To share a single file: File → Save as → `.pbix`.
 

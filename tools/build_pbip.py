@@ -70,7 +70,7 @@ def q(name):
     safe = name.replace("_", "").isalnum()
     return name if safe else "'" + name.replace("'", "''") + "'"
 
-SERVER, DATABASE = "DESKTOP-RMMOO2D", "DW_RoadSafety"   # change here, then rerun, to use another server
+SERVER, DATABASE = "localhost", "DW_RoadSafety"   # localhost = the SQL Server on the PC that opens the report
 
 def m_partition(table, view, select_cols, extra=None):
     # Same navigation pattern Power BI Desktop itself writes for SQL Server
