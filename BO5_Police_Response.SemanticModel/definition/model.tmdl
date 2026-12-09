@@ -9,7 +9,7 @@ model Model
 
 annotation __PBI_TimeIntelligenceEnabled = 0
 
-annotation PBI_QueryOrder = ["Fact Collision", "Date", "Time", "Location", "Police Force", "Road", "Conditions", "Severity", "Trend Year", "BO5 Measures"]
+annotation PBI_QueryOrder = ["Server", "Database", "Fact Collision", "Date", "Time", "Location", "Police Force", "Road", "Conditions", "Severity", "Trend Year", "BO5 Measures"]
 
 ref table 'Fact Collision'
 ref table Date

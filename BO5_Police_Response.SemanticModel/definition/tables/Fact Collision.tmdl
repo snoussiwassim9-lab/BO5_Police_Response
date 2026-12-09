@@ -108,8 +108,8 @@ table 'Fact Collision'
 		mode: import
 		source =
 				let
-				    Source = Sql.Databases("DESKTOP-RMMOO2D"),
-				    #"Navigation 1" = Source{[Name = "DW_RoadSafety"]}[Data],
+				    Source = Sql.Databases(Server),
+				    #"Navigation 1" = Source{[Name = Database]}[Data],
 				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Fact_Collision"]}[Data],
 				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"time_key", "location_key", "road_key", "conditions_key", "severity_key", "collision_count", "police_attended", "attendance_status", "attendance_sort", "ksi_weight", "is_covid_year"})
 				in

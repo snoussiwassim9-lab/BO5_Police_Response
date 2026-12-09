@@ -76,8 +76,9 @@ def m_partition(table, view, select_cols, extra=None):
     # Same navigation pattern Power BI Desktop itself writes for SQL Server
     lines = [
         "let",
-        f'    Source = Sql.Databases("{SERVER}"),',
-        f'    #"Navigation 1" = Source{{[Name = "{DATABASE}"]}}[Data],',
+        # Server and Database are Power Query parameters (expressions.tmdl): Transform data > Edit parameters
+        '    Source = Sql.Databases(Server),',
+        '    #"Navigation 1" = Source{[Name = Database]}[Data],',
         f'    #"Navigation 2" = #"Navigation 1"{{[Schema = "bi", Item = "{view}"]}}[Data],',
         '    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {' + ", ".join(f'"{c}"' for c in select_cols) + "})" + ("," if extra else ""),
     ]
@@ -617,7 +618,15 @@ write(os.path.join(SM, "definition", "relationships.tmdl"), "\n".join(
     for a, b, c, d in rels))
 
 write(os.path.join(SM, "definition", "database.tmdl"), f"database\n{T}compatibilityLevel: 1600\n")
-order = list(tables)
+PARAMS = [("Server", SERVER, "SQL Server instance that holds the warehouse, e.g. MYPC or MYPC\\SQLEXPRESS"),
+          ("Database", DATABASE, "Warehouse database; it must contain the [bi] views from SQL-KIT/bi_layer_BO5.sql")]
+write(os.path.join(SM, "definition", "expressions.tmdl"), "\n".join(
+    f"/// {desc}\n"
+    f'expression {name} = "{value}" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]\n'
+    f"{T}lineageTag: {gid('param'+name)}\n\n"
+    f"{T}annotation PBI_ResultType = Text\n"
+    for name, value, desc in PARAMS))
+order = [p[0] for p in PARAMS] + list(tables)
 write(os.path.join(SM, "definition", "model.tmdl"), "\n".join([
     "model Model",
     f"{T}culture: en-US",

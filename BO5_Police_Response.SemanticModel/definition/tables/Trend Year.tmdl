@@ -15,8 +15,8 @@ table 'Trend Year'
 		mode: import
 		source =
 				let
-				    Source = Sql.Databases("DESKTOP-RMMOO2D"),
-				    #"Navigation 1" = Source{[Name = "DW_RoadSafety"]}[Data],
+				    Source = Sql.Databases(Server),
+				    #"Navigation 1" = Source{[Name = Database]}[Data],
 				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Date"]}[Data],
 				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"year"}),
 				    #"Removed Duplicates" = Table.Distinct(#"Removed Other Columns")

@@ -50,8 +50,8 @@ table Location
 		mode: import
 		source =
 				let
-				    Source = Sql.Databases("DESKTOP-RMMOO2D"),
-				    #"Navigation 1" = Source{[Name = "DW_RoadSafety"]}[Data],
+				    Source = Sql.Databases(Server),
+				    #"Navigation 1" = Source{[Name = Database]}[Data],
 				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Location"]}[Data],
 				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"location_key", "police_force_code", "local_authority", "urban_or_rural_sort", "urban_or_rural"})
 				in
