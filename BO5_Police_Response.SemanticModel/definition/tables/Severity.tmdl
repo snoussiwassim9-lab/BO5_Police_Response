@@ -1,0 +1,51 @@
+/// Collision severity: Fatal, Serious or Slight.
+table Severity
+	lineageTag: d0051088-2edb-8214-9e77-f0aee56de797
+
+	column severity_key
+		dataType: int64
+		isHidden
+		lineageTag: 4b7a04f4-2ec6-ecd4-381f-5c0180765b8e
+		summarizeBy: none
+		sourceColumn: severity_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column severity_sort
+		dataType: int64
+		isHidden
+		lineageTag: 9a690b13-2629-8581-2609-994b7f6b9097
+		summarizeBy: none
+		sourceColumn: severity_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column Severity
+		dataType: string
+		lineageTag: 10f2f649-f4ba-7a99-5a31-22ae6500d250
+		summarizeBy: none
+		sourceColumn: severity_label
+		sortByColumn: severity_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'KSI group'
+		dataType: string
+		lineageTag: 3838eb2f-edf5-c891-fd20-fe4380ec94d4
+		summarizeBy: none
+		sourceColumn: ksi_group
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Severity = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Databases("DESKTOP-RMMOO2D"),
+				    #"Navigation 1" = Source{[Name = "DW_RoadSafety"]}[Data],
+				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Severity"]}[Data],
+				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"severity_key", "severity_sort", "severity_label", "ksi_group"})
+				in
+				    #"Removed Other Columns"
+
+	annotation PBI_ResultType = Table

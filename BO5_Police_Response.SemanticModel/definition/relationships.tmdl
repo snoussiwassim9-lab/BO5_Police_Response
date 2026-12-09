@@ -1,0 +1,27 @@
+relationship 2dedb440-0976-08b9-5c73-fbd6902fbd96
+	fromColumn: 'Fact Collision'.time_key
+	toColumn: Time.time_key
+
+relationship b536f5d9-787c-828a-0612-d4d51f157674
+	fromColumn: Time.date_key
+	toColumn: Date.date_key
+
+relationship 80f9c80a-782d-0aa5-1e9b-9e9cb6e191f4
+	fromColumn: 'Fact Collision'.location_key
+	toColumn: Location.location_key
+
+relationship bd18b858-0e6d-7f1f-e6e0-e300835d1b97
+	fromColumn: Location.police_force_code
+	toColumn: 'Police Force'.police_force_code
+
+relationship 735f1eaf-6ed8-1622-b4da-5171f8bacd55
+	fromColumn: 'Fact Collision'.road_key
+	toColumn: Road.road_key
+
+relationship d8e62e72-bb54-4236-c9e5-6d2512cb68e1
+	fromColumn: 'Fact Collision'.conditions_key
+	toColumn: Conditions.conditions_key
+
+relationship c1314752-22ff-b05a-4e08-7482934d8df1
+	fromColumn: 'Fact Collision'.severity_key
+	toColumn: Severity.severity_key

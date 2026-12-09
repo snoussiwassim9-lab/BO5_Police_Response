@@ -1,0 +1,531 @@
+/// All BO5 measures. Hover a measure in the Data pane to read its definition.
+table 'BO5 Measures'
+	lineageTag: 3e395358-285e-753f-c952-48d29f60287c
+
+	/// All collisions in the current filters, including self-reported ones.
+	measure Collisions = SUM ( 'Fact Collision'[collision_count] )
+		formatString: #,0
+		displayFolder: 1 Counts
+		lineageTag: d1b5e5e0-0a2f-bd4d-61a4-0d856f3fb02c
+
+	/// Collisions where a police officer attended the scene.
+	measure Attended = CALCULATE ( [Collisions], 'Fact Collision'[police_attended] = 1 )
+		formatString: #,0
+		displayFolder: 1 Counts
+		lineageTag: 3cda405c-97c1-4d62-4508-753e0b6dc700
+
+	/// Collisions reported at the scene where no police officer attended.
+	measure 'Not Attended' = CALCULATE ( [Collisions], 'Fact Collision'[police_attended] = 0, NOT ISBLANK ( 'Fact Collision'[police_attended] ) )
+		formatString: #,0
+		displayFolder: 1 Counts
+		lineageTag: ddd85aea-bf76-1a98-2dcd-e56c825e4681
+
+	/// Collisions reported later by the public on a self-completion form: no officer was expected at the scene.
+	measure 'Self-Reported' = CALCULATE ( [Collisions], ISBLANK ( 'Fact Collision'[police_attended] ) )
+		formatString: #,0
+		displayFolder: 1 Counts
+		lineageTag: f425562a-9e93-1702-1b7b-817a2548c5a9
+
+	/// Collisions reported at the scene (attended + not attended). This is the base of the attendance rate.
+	measure 'Scene Collisions' = [Attended] + [Not Attended]
+		formatString: #,0
+		displayFolder: 1 Counts
+		lineageTag: b80b4caa-6bb7-f4a2-0526-bf381e4ee178
+
+	/// Attended ÷ collisions reported at the scene. Self-reported collisions are excluded (BO5 KPI definition).
+	measure 'Attendance Rate' = DIVIDE ( [Attended], [Scene Collisions] )
+		formatString: 0.0%
+		displayFolder: 2 Rates
+		lineageTag: ee102433-8f66-9275-2c9c-6fc8442dee9a
+
+	/// Same as Attendance Rate, rounded to whole percents for compact tables.
+	measure 'Attendance Rate (0%)' = [Attendance Rate]
+		formatString: 0%
+		displayFolder: 2 Rates
+		lineageTag: 2a0dc61a-0652-a4b4-fc65-7c700e98af1f
+
+	/// Attendance rate for collisions where someone was killed or seriously injured, using adjusted severity (fatal = 1, otherwise the adjusted probability of a serious injury).
+	measure 'KSI Attendance Rate' =
+			VAR _AttendedKSI = CALCULATE ( SUM ( 'Fact Collision'[ksi_weight] ), 'Fact Collision'[police_attended] = 1 )
+			VAR _SceneKSI = CALCULATE ( SUM ( 'Fact Collision'[ksi_weight] ), NOT ISBLANK ( 'Fact Collision'[police_attended] ) )
+			RETURN DIVIDE ( _AttendedKSI, _SceneKSI )
+		formatString: 0.0%
+		displayFolder: 2 Rates
+		lineageTag: 1c533937-6030-0855-ab8a-b07c2c8898fb
+
+	/// Share of all collisions that were self-reported (no officer expected).
+	measure 'Self-Reported Share' = DIVIDE ( [Self-Reported], [Collisions] )
+		formatString: 0.0%
+		displayFolder: 2 Rates
+		lineageTag: bcbe91ff-f5a3-5882-e1fe-882ddbc346da
+
+	/// Share of all collisions reported at the scene with no officer attending.
+	measure 'Not Attended Share' = DIVIDE ( [Not Attended], [Collisions] )
+		formatString: 0.0%
+		displayFolder: 2 Rates
+		lineageTag: 49ebe670-d46d-6ba0-d7b0-02fd8a1e2aa5
+
+	/// Share of all collisions attended by an officer.
+	measure 'Attended Share' = DIVIDE ( [Attended], [Collisions] )
+		formatString: 0.0%
+		displayFolder: 2 Rates
+		lineageTag: 5a18a072-ec79-4c36-abb7-c34454c144ce
+
+	/// Attendance rate for all of Great Britain, with the same year, severity and urban/rural filters.
+	measure 'National Attendance Rate' =
+			CALCULATE (
+				[Attendance Rate],
+				REMOVEFILTERS ( 'Police Force' ),
+				REMOVEFILTERS ( 'Location'[Local authority] )
+			)
+		formatString: 0.0%
+		displayFolder: 3 Comparisons
+		lineageTag: 595be879-1ba4-25e3-2ffb-3110c95bdf92
+
+	/// Difference from the national attendance rate, in percentage points. Negative = attended less often.
+	measure 'Gap vs National (pts)' =
+			IF (
+				NOT ISBLANK ( [Attendance Rate] ),
+				( [Attendance Rate] - [National Attendance Rate] ) * 100
+			)
+		formatString: +0.0;-0.0;0.0
+		displayFolder: 3 Comparisons
+		lineageTag: 9c42a4de-a2f3-abcf-901e-aa1bb30a0c1b
+
+	/// Attendance rate of everything in the current selection (all bars or cells of the chart together).
+	measure 'Selection Average Rate' = CALCULATE ( [Attendance Rate], ALLSELECTED () )
+		formatString: 0.0%
+		displayFolder: 3 Comparisons
+		lineageTag: 1011087d-a1cf-069f-cd24-36e7470552d3
+
+	/// Difference from the average of the current selection, in percentage points.
+	measure 'Gap vs Selection (pts)' =
+			IF (
+				NOT ISBLANK ( [Attendance Rate] ),
+				( [Attendance Rate] - [Selection Average Rate] ) * 100
+			)
+		formatString: +0.0;-0.0;0.0
+		displayFolder: 3 Comparisons
+		lineageTag: cb653e5d-1b7a-4af6-de23-893e56a33556
+
+	/// Attendance rate of the latest selected year minus the year before, in percentage points.
+	measure 'Change vs Previous Year (pts)' =
+			VAR _SelectedYear = MAX ( 'Date'[Year] )
+			VAR _ThisYear = CALCULATE ( [Attendance Rate], REMOVEFILTERS ( 'Date' ), 'Date'[Year] = _SelectedYear )
+			VAR _LastYear = CALCULATE ( [Attendance Rate], REMOVEFILTERS ( 'Date' ), 'Date'[Year] = _SelectedYear - 1 )
+			RETURN IF ( NOT ISBLANK ( _ThisYear ) && NOT ISBLANK ( _LastYear ), ( _ThisYear - _LastYear ) * 100 )
+		formatString: +0.0;-0.0;0.0
+		displayFolder: 4 Year
+		lineageTag: cc3861a0-af04-10e4-68ee-9600d186a098
+
+	/// Attendance rate per year for the trend chart (ignores the year slicer).
+	measure 'Trend Attendance Rate' =
+			CALCULATE (
+				[Attendance Rate],
+				REMOVEFILTERS ( 'Date' ),
+				TREATAS ( VALUES ( 'Trend Year'[Year] ), 'Date'[Year] )
+			)
+		formatString: 0.0%
+		displayFolder: 5 Trend
+		lineageTag: 1fd8621c-dafc-800f-88b0-2f2201533da6
+
+	/// KSI attendance rate per year for the trend chart (ignores the year slicer).
+	measure 'Trend KSI Attendance Rate' =
+			CALCULATE (
+				[KSI Attendance Rate],
+				REMOVEFILTERS ( 'Date' ),
+				TREATAS ( VALUES ( 'Trend Year'[Year] ), 'Date'[Year] )
+			)
+		formatString: 0.0%
+		displayFolder: 5 Trend
+		lineageTag: 68487c74-0f1e-5c70-2ede-4eef062a544a
+
+	/// Share of all collisions attended, per year.
+	measure 'Trend Attended Share' =
+			CALCULATE (
+				[Attended Share],
+				REMOVEFILTERS ( 'Date' ),
+				TREATAS ( VALUES ( 'Trend Year'[Year] ), 'Date'[Year] )
+			)
+		formatString: 0%
+		displayFolder: 5 Trend
+		lineageTag: 14d10778-07ed-ee5c-18aa-6e5f4251b4ff
+
+	/// Share of all collisions not attended, per year.
+	measure 'Trend Not Attended Share' =
+			CALCULATE (
+				[Not Attended Share],
+				REMOVEFILTERS ( 'Date' ),
+				TREATAS ( VALUES ( 'Trend Year'[Year] ), 'Date'[Year] )
+			)
+		formatString: 0%
+		displayFolder: 5 Trend
+		lineageTag: 52d87da9-3f35-ad21-b4ea-93eb85a4a3c8
+
+	/// Share of all collisions self-reported, per year.
+	measure 'Trend Self-Reported Share' =
+			CALCULATE (
+				[Self-Reported Share],
+				REMOVEFILTERS ( 'Date' ),
+				TREATAS ( VALUES ( 'Trend Year'[Year] ), 'Date'[Year] )
+			)
+		formatString: 0%
+		displayFolder: 5 Trend
+		lineageTag: 9dd53138-a9b8-1b60-2867-20f390bb5e5e
+
+	/// Best force rate minus worst force rate, in percentage points. Only forces with at least 200 collisions reported at the scene are compared.
+	measure 'Force Gap (pts)' =
+			VAR _Forces = CALCULATETABLE (
+					FILTER (
+						ADDCOLUMNS (
+							VALUES ( 'Police Force'[Police force] ),
+							"@Rate", [Attendance Rate],
+							"@Scene", [Scene Collisions]
+						),
+						[@Scene] >= 200 && NOT ISBLANK ( [@Rate] )
+					),
+					REMOVEFILTERS ( 'Police Force' ),
+					REMOVEFILTERS ( 'Location'[Local authority] )
+				)
+			RETURN IF ( COUNTROWS ( _Forces ) >= 2, ( MAXX ( _Forces, [@Rate] ) - MINX ( _Forces, [@Rate] ) ) * 100 )
+		formatString: 0.0
+		displayFolder: 6 Forces
+		lineageTag: 9deb83c4-d9d5-394f-6e01-11629eebb7f2
+
+	/// Police force with the lowest attendance rate (at least 200 collisions reported at the scene).
+	measure 'Lowest Force' =
+			VAR _Forces = CALCULATETABLE (
+					FILTER (
+						ADDCOLUMNS (
+							VALUES ( 'Police Force'[Police force] ),
+							"@Rate", [Attendance Rate],
+							"@Scene", [Scene Collisions]
+						),
+						[@Scene] >= 200 && NOT ISBLANK ( [@Rate] )
+					),
+					REMOVEFILTERS ( 'Police Force' ),
+					REMOVEFILTERS ( 'Location'[Local authority] )
+				)
+			RETURN MAXX ( TOPN ( 1, _Forces, [@Rate], ASC ), 'Police Force'[Police force] )
+		displayFolder: 6 Forces
+		lineageTag: 9cdc74b2-e8b4-64ab-400c-2aca41ad806d
+
+	/// Attendance rate of the lowest force.
+	measure 'Lowest Force Rate' =
+			VAR _Forces = CALCULATETABLE (
+					FILTER (
+						ADDCOLUMNS (
+							VALUES ( 'Police Force'[Police force] ),
+							"@Rate", [Attendance Rate],
+							"@Scene", [Scene Collisions]
+						),
+						[@Scene] >= 200 && NOT ISBLANK ( [@Rate] )
+					),
+					REMOVEFILTERS ( 'Police Force' ),
+					REMOVEFILTERS ( 'Location'[Local authority] )
+				)
+			RETURN MAXX ( TOPN ( 1, _Forces, [@Rate], ASC ), [@Rate] )
+		formatString: 0.0%
+		displayFolder: 6 Forces
+		lineageTag: 7ecb75bb-5cd5-cbe9-613c-e4e7136878e6
+
+	/// Name and rate of the lowest force, for the KPI card.
+	measure 'Lowest Force Label' =
+			VAR _Name = [Lowest Force]
+			RETURN IF ( NOT ISBLANK ( _Name ), _Name & "  ·  " & FORMAT ( [Lowest Force Rate], "0.0%", "en-US" ) )
+		displayFolder: 6 Forces
+		lineageTag: 377e724b-6706-4678-a5c3-cd5bb29c3475
+
+	/// Police force with the highest attendance rate (at least 200 collisions reported at the scene).
+	measure 'Highest Force' =
+			VAR _Forces = CALCULATETABLE (
+					FILTER (
+						ADDCOLUMNS (
+							VALUES ( 'Police Force'[Police force] ),
+							"@Rate", [Attendance Rate],
+							"@Scene", [Scene Collisions]
+						),
+						[@Scene] >= 200 && NOT ISBLANK ( [@Rate] )
+					),
+					REMOVEFILTERS ( 'Police Force' ),
+					REMOVEFILTERS ( 'Location'[Local authority] )
+				)
+			RETURN MAXX ( TOPN ( 1, _Forces, [@Rate], DESC ), 'Police Force'[Police force] )
+		displayFolder: 6 Forces
+		lineageTag: 6546ab49-8670-bd06-dd35-f464993dc11f
+
+	/// Attendance rate of the highest force.
+	measure 'Highest Force Rate' =
+			VAR _Forces = CALCULATETABLE (
+					FILTER (
+						ADDCOLUMNS (
+							VALUES ( 'Police Force'[Police force] ),
+							"@Rate", [Attendance Rate],
+							"@Scene", [Scene Collisions]
+						),
+						[@Scene] >= 200 && NOT ISBLANK ( [@Rate] )
+					),
+					REMOVEFILTERS ( 'Police Force' ),
+					REMOVEFILTERS ( 'Location'[Local authority] )
+				)
+			RETURN MAXX ( TOPN ( 1, _Forces, [@Rate], DESC ), [@Rate] )
+		formatString: 0.0%
+		displayFolder: 6 Forces
+		lineageTag: e9d3616a-ec23-e052-ef3b-387e5c6bb9fb
+
+	/// Name and rate of the highest force, for the KPI card.
+	measure 'Highest Force Label' =
+			VAR _Name = [Highest Force]
+			RETURN IF ( NOT ISBLANK ( _Name ), _Name & "  ·  " & FORMAT ( [Highest Force Rate], "0.0%", "en-US" ) )
+		displayFolder: 6 Forces
+		lineageTag: 79125081-3f90-a642-d593-d43f01919957
+
+	/// Colour of a force compared with the national rate: purple = above, coral = below, lilac grey = within 3 points.
+	measure 'Colour vs National' =
+			VAR _Gap = [Gap vs National (pts)]
+			VAR _Scene = [Scene Collisions]
+			RETURN
+				SWITCH (
+					TRUE (),
+					ISBLANK ( _Gap ), BLANK (),
+					_Scene < 200, "#E2DDE8",
+					_Gap <= -10, "#FF6B4A",
+					_Gap <= -3, "#FFB3A1",
+					_Gap < 3, "#E4DEEC",
+					_Gap < 10, "#B59AE0",
+					"#7B4FB8"
+				)
+		displayFolder: 7 Colours
+		lineageTag: 446d17bd-08ed-e802-5735-3d83856bb70d
+
+	/// Colour of a bar or cell compared with the average of the current selection.
+	measure 'Colour vs Selection' =
+			VAR _Gap = [Gap vs Selection (pts)]
+			VAR _Scene = [Scene Collisions]
+			RETURN
+				SWITCH (
+					TRUE (),
+					ISBLANK ( _Gap ), BLANK (),
+					_Scene < 200, "#E2DDE8",
+					_Gap <= -10, "#FF6B4A",
+					_Gap <= -3, "#FFB3A1",
+					_Gap < 3, "#E4DEEC",
+					_Gap < 10, "#B59AE0",
+					"#7B4FB8"
+				)
+		displayFolder: 7 Colours
+		lineageTag: 082f7c6f-e587-6cc3-ba87-130f7552c731
+
+	/// White text on the strong coral and purple cells, dark text elsewhere.
+	measure 'Text Colour vs National' =
+			VAR _Gap = [Gap vs National (pts)]
+			VAR _Scene = [Scene Collisions]
+			RETURN IF ( NOT ISBLANK ( _Gap ) && _Scene >= 200 && ABS ( _Gap ) >= 10, "#FFFFFF", "#2B1B3D" )
+		displayFolder: 7 Colours
+		lineageTag: 9afc385d-3c91-ebc2-8ad2-b17b6a82a6ce
+
+	/// White text on the strong coral and purple cells, dark text elsewhere.
+	measure 'Text Colour vs Selection' =
+			VAR _Gap = [Gap vs Selection (pts)]
+			VAR _Scene = [Scene Collisions]
+			RETURN IF ( NOT ISBLANK ( _Gap ) && _Scene >= 200 && ABS ( _Gap ) >= 10, "#FFFFFF", "#2B1B3D" )
+		displayFolder: 7 Colours
+		lineageTag: 8fe653f2-f60c-a46a-7dfe-24a897418f03
+
+	/// Text behind Summary Text, for the filters in place.
+	measure 'Summary Core' =
+			-- what is selected
+			VAR _FirstYear = CALCULATE ( MIN ( 'Date'[Year] ), 'Fact Collision' )
+			VAR _LastYear = CALCULATE ( MAX ( 'Date'[Year] ), 'Fact Collision' )
+			VAR _Period = IF ( _FirstYear = _LastYear, "In " & _LastYear, "From " & _FirstYear & " to " & _LastYear )
+			VAR _SevPicked = ISFILTERED ( 'Severity' )
+			VAR _SevList =
+				LOWER (
+					CONCATENATEX (
+						VALUES ( 'Severity'[Severity] ), 'Severity'[Severity], " and ",
+						CALCULATE ( MIN ( 'Severity'[severity_sort] ) ), ASC
+					)
+				)
+			VAR _AreaPicked = ISFILTERED ( 'Location'[Urban or rural] )
+			VAR _AreaList = LOWER ( CONCATENATEX ( VALUES ( 'Location'[Urban or rural] ), 'Location'[Urban or rural], " and " ) )
+			VAR _ForcePicked = ISFILTERED ( 'Police Force' )
+			VAR _ForceCount = COUNTROWS ( VALUES ( 'Police Force'[Police force] ) )
+			VAR _ForceName = SELECTEDVALUE ( 'Police Force'[Police force] )
+			VAR _WhatText = IF ( _SevPicked, _SevList & " collisions", "collisions" )
+			VAR _WhereText =
+				IF (
+					_ForcePicked,
+					IF ( _ForceCount = 1, " in the " & _ForceName & " police force area", " in the " & _ForceCount & " selected police forces" ),
+					" across Great Britain"
+				)
+			VAR _AreaText = IF ( _AreaPicked, ", " & _AreaList & " areas only", "" )
+			-- the numbers
+			VAR _Rate = [Attendance Rate]
+			VAR _Scene = [Scene Collisions]
+			VAR _Attended = [Attended]
+			VAR _NotAttended = [Not Attended]
+			VAR _KSI = [KSI Attendance Rate]
+			VAR _SelfRep = [Self-Reported Share]
+			VAR _Headline =
+				_Period & ", police officers attended " & FORMAT ( _Rate, "0.0%", "en-US" ) & " of the "
+					& FORMAT ( _Scene, "#,0", "en-US" ) & " " & _WhatText & " reported at the scene" & _WhereText & _AreaText
+					& " (" & FORMAT ( _Attended, "#,0", "en-US" ) & " attended, " & FORMAT ( _NotAttended, "#,0", "en-US" ) & " not attended)."
+			-- one comparison, chosen from what is selected
+			VAR _GapNat = [Gap vs National (pts)]
+			VAR _Forces = CALCULATETABLE (
+					FILTER (
+						ADDCOLUMNS (
+							VALUES ( 'Police Force'[Police force] ),
+							"@Rate", [Attendance Rate],
+							"@Scene", [Scene Collisions]
+						),
+						[@Scene] >= 200 && NOT ISBLANK ( [@Rate] )
+					),
+					REMOVEFILTERS ( 'Police Force' ),
+					REMOVEFILTERS ( 'Location'[Local authority] )
+				)
+			VAR _RankLow = COUNTROWS ( FILTER ( _Forces, [@Rate] < _Rate ) ) + 1
+			VAR _ForceCmp =
+				IF (
+					ABS ( _GapNat ) < 0.05, " That is in line with the national rate.",
+					" That is " & FORMAT ( ABS ( _GapNat ), "0.0", "en-US" ) & " points " & IF ( _GapNat > 0, "above", "below" )
+						& " the national rate of " & FORMAT ( [National Attendance Rate], "0.0%", "en-US" ) & "."
+				)
+					& IF (
+						_ForceCount = 1 && _Scene >= 200 && COUNTROWS ( _Forces ) > 0,
+						" It ranks " & _RankLow & " out of " & COUNTROWS ( _Forces ) & " forces, counting from the lowest attendance."
+					)
+			VAR _AllSev = CALCULATE ( [Attendance Rate], REMOVEFILTERS ( 'Severity' ) )
+			VAR _SevGap = ( _Rate - _AllSev ) * 100
+			VAR _SevCmp =
+				" Across all severities the rate is " & FORMAT ( _AllSev, "0.0%", "en-US" ) & ", so these collisions are attended "
+					& IF ( ABS ( _SevGap ) < 0.05, "about as often.", FORMAT ( ABS ( _SevGap ), "0.0", "en-US" ) & " points " & IF ( _SevGap > 0, "more", "less" ) & " often." )
+			VAR _AllArea = CALCULATE ( [Attendance Rate], REMOVEFILTERS ( 'Location'[Urban or rural] ) )
+			VAR _AreaGap = ( _Rate - _AllArea ) * 100
+			VAR _AreaCmp =
+				" Urban and rural areas together reach " & FORMAT ( _AllArea, "0.0%", "en-US" ) & ", so this is "
+					& IF ( ABS ( _AreaGap ) < 0.05, "about the same.", FORMAT ( ABS ( _AreaGap ), "0.0", "en-US" ) & " points " & IF ( _AreaGap > 0, "higher.", "lower." ) )
+			VAR _Change = [Change vs Previous Year (pts)]
+			VAR _FirstRate = CALCULATE ( [Attendance Rate], REMOVEFILTERS ( 'Date' ), 'Date'[Year] = _FirstYear )
+			VAR _LastRate = CALCULATE ( [Attendance Rate], REMOVEFILTERS ( 'Date' ), 'Date'[Year] = _LastYear )
+			VAR _TimeCmp =
+				IF (
+					_FirstYear = _LastYear,
+					IF (
+						NOT ISBLANK ( _Change ),
+						IF (
+							ABS ( _Change ) < 0.05, " That is unchanged from " & ( _LastYear - 1 ) & ".",
+							" That is " & FORMAT ( ABS ( _Change ), "0.0", "en-US" ) & " points " & IF ( _Change > 0, "higher", "lower" ) & " than in " & ( _LastYear - 1 ) & "."
+						)
+					),
+					" The yearly rate went from " & FORMAT ( _FirstRate, "0.0%", "en-US" ) & " in " & _FirstYear & " to " & FORMAT ( _LastRate, "0.0%", "en-US" ) & " in " & _LastYear & "."
+				)
+			VAR _Comparison = SWITCH ( TRUE (), _ForcePicked, _ForceCmp, _SevPicked, _SevCmp, _AreaPicked, _AreaCmp, _TimeCmp )
+			-- context
+			VAR _KSIText = IF ( NOT _SevPicked && NOT ISBLANK ( _KSI ), " When someone was killed or seriously injured, officers attended " & FORMAT ( _KSI, "0.0%", "en-US" ) & "." )
+			VAR _SelfText =
+				" " & FORMAT ( _SelfRep, "0%", "en-US" )
+					& " of all collisions here were self-reported by the public, so no officer was expected; they are not counted in the rate."
+			VAR _Low = [Lowest Force]
+			VAR _LowText = IF ( NOT _ForcePicked && NOT ISBLANK ( _Low ), " Lowest attendance: " & _Low & " (" & FORMAT ( [Lowest Force Rate], "0.0%", "en-US" ) & ")." )
+			RETURN
+				IF (
+					ISBLANK ( _Rate ),
+					"No collisions reported at the scene match this selection. Clear a filter or click the same bar again to go back.",
+					_Headline & _Comparison & _KSIText & _SelfText & _LowText
+				)
+		displayFolder: 8 Text
+		lineageTag: cf26096e-7cea-0af3-be99-265f87c93b57
+		isHidden
+
+	/// Plain-language description of what is selected on the Overview page: the slicers, a bar clicked in the severity chart, or a year clicked in either trend chart.
+	measure 'Summary Text' =
+			VAR _YearClicked = ISFILTERED ( 'Trend Year'[Year] )
+			RETURN
+				IF (
+					_YearClicked,
+					CALCULATE (
+						[Summary Core],
+						REMOVEFILTERS ( 'Date' ),
+						TREATAS ( VALUES ( 'Trend Year'[Year] ), 'Date'[Year] )
+					),
+					[Summary Core]
+				)
+		displayFolder: 8 Text
+		lineageTag: 2d83ccb7-3b92-0da5-2287-a794a5e727de
+
+	/// Map of Great Britain with each police force coloured by its attendance rate compared with the national rate. The three lowest forces are numbered.
+	measure 'Map SVG' =
+			VAR _National = [National Attendance Rate]
+			VAR _HasSelection = ISFILTERED ( 'Police Force' )
+			VAR _Selected = VALUES ( 'Police Force'[police_force_code] )
+			VAR _Forces =
+				CALCULATETABLE (
+					ADDCOLUMNS (
+						SUMMARIZE ( 'Police Force', 'Police Force'[police_force_code], 'Police Force'[Police force], 'Police Force'[svg_path], 'Police Force'[label_x], 'Police Force'[label_y] ),
+						"@Rate", [Attendance Rate],
+						"@Scene", [Scene Collisions]
+					),
+					REMOVEFILTERS ( 'Police Force' ),
+					REMOVEFILTERS ( 'Location'[Local authority] )
+				)
+			VAR _Shapes =
+				CONCATENATEX (
+					_Forces,
+					VAR _Gap = ( [@Rate] - _National ) * 100
+					VAR _Fill =
+					SWITCH (
+						TRUE (),
+						ISBLANK ( [@Rate] ) || [@Scene] < 200, "%23FFFFFF",
+						_Gap <= -10, "%23FF6B4A",
+						_Gap <= -3, "%23FFB3A1",
+						_Gap < 3, "%23E4DEEC",
+						_Gap < 10, "%23B59AE0",
+						"%237B4FB8"
+					)
+					VAR _Opacity = IF ( _HasSelection && NOT ( 'Police Force'[police_force_code] IN _Selected ), "0.3", "1" )
+					VAR _Stroke = IF ( ISBLANK ( [@Rate] ) || [@Scene] < 200, "%23C9C3D3", "%23FFFFFF" )
+					RETURN
+						"<path d='" & 'Police Force'[svg_path] & "' fill='" & _Fill & "' fill-opacity='" & _Opacity
+							& "' stroke='" & _Stroke & "' stroke-width='0.6'/>",
+					""
+				)
+			VAR _Lowest = TOPN ( 3, FILTER ( _Forces, [@Scene] >= 200 && NOT ISBLANK ( [@Rate] ) ), [@Rate], ASC )
+			VAR _Markers =
+				CONCATENATEX (
+					_Lowest,
+					VAR _Rank = RANKX ( _Lowest, [@Rate], , ASC )
+					VAR _X = ROUND ( 'Police Force'[label_x], 0 )
+					VAR _Y = ROUND ( 'Police Force'[label_y], 0 )
+					VAR _ListY = 132 + _Rank * 14
+					RETURN
+						"<circle cx='" & _X & "' cy='" & _Y & "' r='6' fill='%232B1B3D' stroke='%23FFFFFF' stroke-width='1'/>"
+							& "<text x='" & _X & "' y='" & ( _Y + 3 ) & "' font-size='8' font-weight='700' fill='%23FFFFFF' text-anchor='middle'>" & _Rank & "</text>"
+							& "<circle cx='258' cy='" & ( _ListY - 3 ) & "' r='5.5' fill='%232B1B3D'/>"
+							& "<text x='258' y='" & _ListY & "' font-size='7.5' font-weight='700' fill='%23FFFFFF' text-anchor='middle'>" & _Rank & "</text>"
+							& "<text x='268' y='" & _ListY & "' font-size='8.5' fill='%232B1B3D'>" & 'Police Force'[Police force] & " "
+							& SUBSTITUTE ( FORMAT ( [@Rate], "0%", "en-US" ), "%", "%25" ) & "</text>",
+					"",
+					[@Rate], ASC
+				)
+			RETURN
+				"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 365 550' font-family='Segoe UI, sans-serif'>"
+					& _Shapes & "<text x='252' y='18' font-size='9' font-weight='600' fill='%232B1B3D'>Compared with</text><text x='252' y='29' font-size='9' font-weight='600' fill='%232B1B3D'>the national rate</text><rect x='252' y='40' width='11' height='9' rx='2' fill='%23FF6B4A' stroke='%23C9C3D3' stroke-width='0.5'/><text x='268' y='48' font-size='8.5' fill='%234A3F5C'>10+ points below</text><rect x='252' y='53' width='11' height='9' rx='2' fill='%23FFB3A1' stroke='%23C9C3D3' stroke-width='0.5'/><text x='268' y='61' font-size='8.5' fill='%234A3F5C'>3 to 10 below</text><rect x='252' y='66' width='11' height='9' rx='2' fill='%23E4DEEC' stroke='%23C9C3D3' stroke-width='0.5'/><text x='268' y='74' font-size='8.5' fill='%234A3F5C'>Within 3 points</text><rect x='252' y='79' width='11' height='9' rx='2' fill='%23B59AE0' stroke='%23C9C3D3' stroke-width='0.5'/><text x='268' y='87' font-size='8.5' fill='%234A3F5C'>3 to 10 above</text><rect x='252' y='92' width='11' height='9' rx='2' fill='%237B4FB8' stroke='%23C9C3D3' stroke-width='0.5'/><text x='268' y='100' font-size='8.5' fill='%234A3F5C'>10+ points above</text><rect x='252' y='105' width='11' height='9' rx='2' fill='%23FFFFFF' stroke='%23C9C3D3' stroke-width='0.5'/><text x='268' y='113' font-size='8.5' fill='%234A3F5C'>Under 200 collisions</text><text x='252' y='132' font-size='9' font-weight='600' fill='%232B1B3D'>Lowest attendance</text>" & _Markers & "</svg>"
+		displayFolder: 9 Map
+		lineageTag: 8c0e7240-c628-d90e-84d1-18ef5a68a2a4
+		dataCategory: ImageUrl
+
+	column Placeholder
+		dataType: string
+		isHidden
+		lineageTag: 6a99c575-ab87-f8c7-d1ed-1e52e7e349ce
+		summarizeBy: none
+		sourceColumn: Placeholder
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'BO5 Measures' = m
+		mode: import
+		source = #table(type table [Placeholder = text], {})
+
+	annotation PBI_ResultType = Table

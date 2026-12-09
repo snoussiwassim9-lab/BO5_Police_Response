@@ -1,0 +1,47 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "name": "5de5e81afa2fce9c432f",
+  "position": {
+    "x": 820,
+    "y": 80,
+    "z": 6000,
+    "height": 54,
+    "width": 436,
+    "tabOrder": 6000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "How to read: ",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#2B1B3D",
+                      "fontFamily": "Segoe UI",
+                      "fontWeight": "bold"
+                    }
+                  },
+                  {
+                    "value": "Colours compare each cell or bar with the average of your selection: purple = attended more often, coral = less often.",
+                    "textStyle": {
+                      "fontSize": "9pt",
+                      "color": "#4A3F5C",
+                      "fontFamily": "Segoe UI"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

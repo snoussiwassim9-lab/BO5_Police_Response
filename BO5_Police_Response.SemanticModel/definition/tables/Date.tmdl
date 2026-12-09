@@ -1,0 +1,87 @@
+/// Calendar of the collision date.
+table Date
+	lineageTag: ba44e280-f6e2-47ec-d4de-bc2d8c1bd744
+
+	column date_key
+		dataType: int64
+		isHidden
+		lineageTag: 821086d9-062f-2321-3c9e-ddd7d2a4f644
+		summarizeBy: none
+		sourceColumn: date_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column Date
+		dataType: dateTime
+		formatString: dd mmm yyyy
+		lineageTag: 709762ba-577e-b9f8-43b2-807394e4e59a
+		summarizeBy: none
+		sourceColumn: full_date
+
+		annotation SummarizationSetBy = Automatic
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 0959839b-dffe-1a3a-4672-eb54b119e1aa
+		summarizeBy: none
+		sourceColumn: year
+
+		annotation SummarizationSetBy = Automatic
+
+	column month_number
+		dataType: int64
+		isHidden
+		lineageTag: 1dd1e00f-280b-5f8d-712b-5690cf3a84bf
+		summarizeBy: none
+		sourceColumn: month
+
+		annotation SummarizationSetBy = Automatic
+
+	column Month
+		dataType: string
+		lineageTag: 8c978ef5-b997-f709-2731-3646723b6b8a
+		summarizeBy: none
+		sourceColumn: month_name
+		sortByColumn: month_number
+
+		annotation SummarizationSetBy = Automatic
+
+	column weekday_sort
+		dataType: int64
+		isHidden
+		lineageTag: 713adf81-c5cd-c75a-b81f-e985189af16d
+		summarizeBy: none
+		sourceColumn: weekday_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column Weekday
+		dataType: string
+		lineageTag: 0b2736e9-6dd7-78ea-698e-86e14e103ec4
+		summarizeBy: none
+		sourceColumn: weekday_name
+		sortByColumn: weekday_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Day type'
+		dataType: string
+		lineageTag: e25579ed-1ab4-1a49-408b-f910c8d35754
+		summarizeBy: none
+		sourceColumn: day_type
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Date = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Databases("DESKTOP-RMMOO2D"),
+				    #"Navigation 1" = Source{[Name = "DW_RoadSafety"]}[Data],
+				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Date"]}[Data],
+				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"date_key", "full_date", "year", "month", "month_name", "weekday_sort", "weekday_name", "day_type"})
+				in
+				    #"Removed Other Columns"
+
+	annotation PBI_ResultType = Table

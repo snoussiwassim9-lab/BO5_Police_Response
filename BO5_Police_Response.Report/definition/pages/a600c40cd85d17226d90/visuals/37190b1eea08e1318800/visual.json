@@ -1,0 +1,39 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "name": "37190b1eea08e1318800",
+  "position": {
+    "x": 24,
+    "y": 664,
+    "z": 16000,
+    "height": 26,
+    "width": 1232,
+    "tabOrder": 16000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Attendance rate = collisions an officer attended ÷ collisions reported at the scene; self-reported collisions are excluded (BO5 KPI). KSI = killed or seriously injured, using adjusted severity. Source: DfT STATS19, DW_RoadSafety warehouse.",
+                    "textStyle": {
+                      "fontSize": "7.5pt",
+                      "color": "#4A3F5C",
+                      "fontFamily": "Segoe UI",
+                      "fontStyle": "italic"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "BO5_Police_Response"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "2bee7f11-d748-6f34-8632-ec359c55e843"
+  }
+}

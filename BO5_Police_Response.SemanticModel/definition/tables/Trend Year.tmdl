@@ -1,0 +1,26 @@
+/// Years for the trend charts. Not linked to the year slicer, so the trend always shows every year.
+table 'Trend Year'
+	lineageTag: 5e9efb71-9696-ff78-482a-729e10063ebc
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 0959839b-dffe-1a3a-4672-eb54b119e1aa
+		summarizeBy: none
+		sourceColumn: year
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Trend Year' = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Databases("DESKTOP-RMMOO2D"),
+				    #"Navigation 1" = Source{[Name = "DW_RoadSafety"]}[Data],
+				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Date"]}[Data],
+				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"year"}),
+				    #"Removed Duplicates" = Table.Distinct(#"Removed Other Columns")
+				in
+				    #"Removed Duplicates"
+
+	annotation PBI_ResultType = Table

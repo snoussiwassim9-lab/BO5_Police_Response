@@ -1,0 +1,39 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "name": "c261b15c346b11f605da",
+  "position": {
+    "x": 24,
+    "y": 664,
+    "z": 14000,
+    "height": 26,
+    "width": 1232,
+    "tabOrder": 14000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Forces with fewer than 200 collisions reported at the scene are drawn in white and left out of the gap. The Metropolitan Police records almost no 'No' answers, so its rate is close to 100%. Orkney and Shetland are not drawn. Boundaries: ONS (2023, 2024).",
+                    "textStyle": {
+                      "fontSize": "7.5pt",
+                      "color": "#4A3F5C",
+                      "fontFamily": "Segoe UI",
+                      "fontStyle": "italic"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

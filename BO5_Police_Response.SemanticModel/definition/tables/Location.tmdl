@@ -1,0 +1,60 @@
+/// Where the collision happened.
+table Location
+	lineageTag: bb10831a-7a6c-3faa-81cf-001fdac73dbc
+
+	column location_key
+		dataType: int64
+		isHidden
+		lineageTag: 21c7d4aa-7e08-7a7d-b97a-8d7a3180efab
+		summarizeBy: none
+		sourceColumn: location_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column police_force_code
+		dataType: string
+		isHidden
+		lineageTag: 60be6e81-9f4d-365b-c9a6-5568b4e9cf4c
+		summarizeBy: none
+		sourceColumn: police_force_code
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Local authority'
+		dataType: string
+		lineageTag: a91bcf00-abb9-b5ce-81e8-43174e5c8622
+		summarizeBy: none
+		sourceColumn: local_authority
+
+		annotation SummarizationSetBy = Automatic
+
+	column urban_or_rural_sort
+		dataType: int64
+		isHidden
+		lineageTag: 5edbfcf5-98e8-787a-6eb0-08515117eaa0
+		summarizeBy: none
+		sourceColumn: urban_or_rural_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Urban or rural'
+		dataType: string
+		lineageTag: 061bf5c5-97f3-8e36-eea5-28f0369230bd
+		summarizeBy: none
+		sourceColumn: urban_or_rural
+		sortByColumn: urban_or_rural_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Location = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Databases("DESKTOP-RMMOO2D"),
+				    #"Navigation 1" = Source{[Name = "DW_RoadSafety"]}[Data],
+				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Location"]}[Data],
+				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"location_key", "police_force_code", "local_authority", "urban_or_rural_sort", "urban_or_rural"})
+				in
+				    #"Removed Other Columns"
+
+	annotation PBI_ResultType = Table

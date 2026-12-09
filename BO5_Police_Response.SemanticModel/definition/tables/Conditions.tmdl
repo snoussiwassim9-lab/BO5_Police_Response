@@ -1,0 +1,95 @@
+/// Light, weather and road surface at the time of the collision.
+table Conditions
+	lineageTag: 8a083cad-f159-e756-a0bd-278943807f80
+
+	column conditions_key
+		dataType: int64
+		isHidden
+		lineageTag: 2d725152-f457-260d-d45c-aeef358f221e
+		summarizeBy: none
+		sourceColumn: conditions_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column light_sort
+		dataType: int64
+		isHidden
+		lineageTag: 87fda976-aaa9-7a74-365b-dae85d9c587e
+		summarizeBy: none
+		sourceColumn: light_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column Light
+		dataType: string
+		lineageTag: ff6277c1-04e1-3190-0e45-28b3dced1226
+		summarizeBy: none
+		sourceColumn: light_conditions
+		sortByColumn: light_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Light group'
+		dataType: string
+		lineageTag: befe2c1c-1009-fecb-30ff-2800ab2f4f66
+		summarizeBy: none
+		sourceColumn: light_group
+
+		annotation SummarizationSetBy = Automatic
+
+	column weather_sort
+		dataType: int64
+		isHidden
+		lineageTag: 25b9efcd-97ef-814d-ec9b-3b2c273d12c0
+		summarizeBy: none
+		sourceColumn: weather_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column Weather
+		dataType: string
+		lineageTag: a4244455-ca68-9fc0-8ab5-9087143328da
+		summarizeBy: none
+		sourceColumn: weather_conditions
+		sortByColumn: weather_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Weather group'
+		dataType: string
+		lineageTag: 895f0c7d-f1a9-76f0-d8d0-8b5133912335
+		summarizeBy: none
+		sourceColumn: weather_group
+
+		annotation SummarizationSetBy = Automatic
+
+	column road_surface_sort
+		dataType: int64
+		isHidden
+		lineageTag: 0d042694-d799-1dff-d552-c31df251be88
+		summarizeBy: none
+		sourceColumn: road_surface_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Road surface'
+		dataType: string
+		lineageTag: 49183e2d-edd0-3bd8-fa67-1699d2162fae
+		summarizeBy: none
+		sourceColumn: road_surface
+		sortByColumn: road_surface_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Conditions = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Databases("DESKTOP-RMMOO2D"),
+				    #"Navigation 1" = Source{[Name = "DW_RoadSafety"]}[Data],
+				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Conditions"]}[Data],
+				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"conditions_key", "light_sort", "light_conditions", "light_group", "weather_sort", "weather_conditions", "weather_group", "road_surface_sort", "road_surface"})
+				in
+				    #"Removed Other Columns"
+
+	annotation PBI_ResultType = Table

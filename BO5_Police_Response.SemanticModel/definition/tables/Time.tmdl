@@ -1,0 +1,52 @@
+/// Time of day of the collision. Linked to Date (snowflake, as in the warehouse).
+table Time
+	lineageTag: 27869975-bdb0-a2b6-23f5-43a8f69edbbd
+
+	column time_key
+		dataType: int64
+		isHidden
+		lineageTag: fd601d3d-96b5-8992-0a87-510b3f7afc2b
+		summarizeBy: none
+		sourceColumn: time_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column date_key
+		dataType: int64
+		isHidden
+		lineageTag: 821086d9-062f-2321-3c9e-ddd7d2a4f644
+		summarizeBy: none
+		sourceColumn: date_key
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Hour of the day when the collision happened (0 = midnight to 00:59).
+	column Hour
+		dataType: int64
+		formatString: 0
+		lineageTag: 9d19e134-d6d5-8bc3-41c4-695213a0e940
+		summarizeBy: none
+		sourceColumn: hour
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Time band'
+		dataType: string
+		lineageTag: 8cedcf50-1e13-c61c-7238-64a8d46f95d7
+		summarizeBy: none
+		sourceColumn: time_band
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Time = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Databases("DESKTOP-RMMOO2D"),
+				    #"Navigation 1" = Source{[Name = "DW_RoadSafety"]}[Data],
+				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Time"]}[Data],
+				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"time_key", "date_key", "hour", "time_band"})
+				in
+				    #"Removed Other Columns"
+
+	annotation PBI_ResultType = Table

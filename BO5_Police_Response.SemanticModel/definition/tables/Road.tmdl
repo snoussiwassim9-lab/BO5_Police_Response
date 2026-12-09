@@ -1,0 +1,79 @@
+/// Road where the collision happened.
+table Road
+	lineageTag: 717ab6af-ea22-2c46-e78a-9cc03647c491
+
+	column road_key
+		dataType: int64
+		isHidden
+		lineageTag: c6cc0fd8-28a4-8ba1-204a-3a74e59d4f5c
+		summarizeBy: none
+		sourceColumn: road_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column road_class_sort
+		dataType: int64
+		isHidden
+		lineageTag: 7200d008-8803-fefb-3dd5-274ca79b9d02
+		summarizeBy: none
+		sourceColumn: road_class_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Road class'
+		dataType: string
+		lineageTag: c93a762b-6fc4-98d3-d9dd-4607d919df5d
+		summarizeBy: none
+		sourceColumn: road_class
+		sortByColumn: road_class_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column road_type_sort
+		dataType: int64
+		isHidden
+		lineageTag: 607a89b6-73b4-0aae-f6dc-a2bb51210a48
+		summarizeBy: none
+		sourceColumn: road_type_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Road type'
+		dataType: string
+		lineageTag: d9c44925-0d21-030c-d2a4-2e2e953118ed
+		summarizeBy: none
+		sourceColumn: road_type
+		sortByColumn: road_type_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column speed_limit_sort
+		dataType: int64
+		isHidden
+		lineageTag: e4b1ca2b-93dc-4f54-604f-adb19f0e2405
+		summarizeBy: none
+		sourceColumn: speed_limit_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Speed limit'
+		dataType: string
+		lineageTag: 14bdd962-426f-55f9-a831-d5d8840f5ef0
+		summarizeBy: none
+		sourceColumn: speed_limit
+		sortByColumn: speed_limit_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Road = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Databases("DESKTOP-RMMOO2D"),
+				    #"Navigation 1" = Source{[Name = "DW_RoadSafety"]}[Data],
+				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Dim_Road"]}[Data],
+				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"road_key", "road_class_sort", "road_class", "road_type_sort", "road_type", "speed_limit_sort", "speed_limit"})
+				in
+				    #"Removed Other Columns"
+
+	annotation PBI_ResultType = Table

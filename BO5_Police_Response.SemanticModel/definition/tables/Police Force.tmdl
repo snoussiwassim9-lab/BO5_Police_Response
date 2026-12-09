@@ -1,0 +1,68 @@
+/// The 44 police forces of Great Britain, with the outline used by the map.
+table 'Police Force'
+	lineageTag: 4da11bc2-bdd9-bea7-8dd1-69a5b7009c41
+
+	column police_force_code
+		dataType: string
+		isHidden
+		lineageTag: 60be6e81-9f4d-365b-c9a6-5568b4e9cf4c
+		summarizeBy: none
+		sourceColumn: police_force_code
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Police force'
+		dataType: string
+		lineageTag: faab82e2-f20c-6204-a009-1e67b267fcaa
+		summarizeBy: none
+		sourceColumn: police_force_name
+
+		annotation SummarizationSetBy = Automatic
+
+	column Country
+		dataType: string
+		lineageTag: a2fb42a5-b78f-f426-2a49-ba4a9e120d6e
+		summarizeBy: none
+		sourceColumn: country
+
+		annotation SummarizationSetBy = Automatic
+
+	column svg_path
+		dataType: string
+		isHidden
+		lineageTag: 3879e9ff-51b7-6f11-7b43-2379fb85d728
+		summarizeBy: none
+		sourceColumn: svg_path
+
+		annotation SummarizationSetBy = Automatic
+
+	column label_x
+		dataType: double
+		isHidden
+		lineageTag: 3c191c2a-27bf-8f99-2c07-0180649efc60
+		summarizeBy: none
+		sourceColumn: label_x
+
+		annotation SummarizationSetBy = Automatic
+
+	column label_y
+		dataType: double
+		isHidden
+		lineageTag: 256070ba-b865-e160-0a3a-f50d91019550
+		summarizeBy: none
+		sourceColumn: label_y
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Police Force' = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Databases("DESKTOP-RMMOO2D"),
+				    #"Navigation 1" = Source{[Name = "DW_RoadSafety"]}[Data],
+				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Police_Force"]}[Data],
+				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"police_force_code", "police_force_name", "country", "svg_path", "label_x", "label_y"})
+				in
+				    #"Removed Other Columns"
+
+	annotation PBI_ResultType = Table

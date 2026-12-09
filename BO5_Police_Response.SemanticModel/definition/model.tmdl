@@ -1,0 +1,23 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	discourageImplicitMeasures
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["Fact Collision", "Date", "Time", "Location", "Police Force", "Road", "Conditions", "Severity", "Trend Year", "BO5 Measures"]
+
+ref table 'Fact Collision'
+ref table Date
+ref table Time
+ref table Location
+ref table 'Police Force'
+ref table Road
+ref table Conditions
+ref table Severity
+ref table 'Trend Year'
+ref table 'BO5 Measures'

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "BO5_Police_Response"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "4aa17093-3925-8b98-4b84-83eaeebcd58e"
+  }
+}

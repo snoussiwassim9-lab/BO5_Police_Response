@@ -1,0 +1,118 @@
+/// One row per collision, from DW_RoadSafety.dbo.Fact_Collision (via bi.vw_Fact_Collision).
+table 'Fact Collision'
+	lineageTag: 66ef48b3-37eb-48dc-7750-50acf9fd9fa2
+
+	column time_key
+		dataType: int64
+		isHidden
+		lineageTag: fd601d3d-96b5-8992-0a87-510b3f7afc2b
+		summarizeBy: none
+		sourceColumn: time_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column location_key
+		dataType: int64
+		isHidden
+		lineageTag: 21c7d4aa-7e08-7a7d-b97a-8d7a3180efab
+		summarizeBy: none
+		sourceColumn: location_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column road_key
+		dataType: int64
+		isHidden
+		lineageTag: c6cc0fd8-28a4-8ba1-204a-3a74e59d4f5c
+		summarizeBy: none
+		sourceColumn: road_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column conditions_key
+		dataType: int64
+		isHidden
+		lineageTag: 2d725152-f457-260d-d45c-aeef358f221e
+		summarizeBy: none
+		sourceColumn: conditions_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column severity_key
+		dataType: int64
+		isHidden
+		lineageTag: 4b7a04f4-2ec6-ecd4-381f-5c0180765b8e
+		summarizeBy: none
+		sourceColumn: severity_key
+
+		annotation SummarizationSetBy = Automatic
+
+	column collision_count
+		dataType: int64
+		isHidden
+		lineageTag: f61703c2-0097-4d57-c8cb-11b0664fbadf
+		summarizeBy: none
+		sourceColumn: collision_count
+
+		annotation SummarizationSetBy = Automatic
+
+	/// 1 = an officer attended, 0 = no officer attended, blank = self-reported (no officer expected) or missing.
+	column police_attended
+		dataType: int64
+		isHidden
+		lineageTag: c3e04b33-96f8-8a83-083c-6e6b590c9930
+		summarizeBy: none
+		sourceColumn: police_attended
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Attended, Not attended or Self-reported.
+	column 'Attendance status'
+		dataType: string
+		lineageTag: 981a01d6-9229-3e3d-6fd3-dc27a65acc1c
+		summarizeBy: none
+		sourceColumn: attendance_status
+		sortByColumn: attendance_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column attendance_sort
+		dataType: int64
+		isHidden
+		lineageTag: 0f09fe05-c180-3879-92df-3d6bccd32211
+		summarizeBy: none
+		sourceColumn: attendance_sort
+
+		annotation SummarizationSetBy = Automatic
+
+	/// Adjusted KSI weight: 1 for a fatal collision, otherwise the adjusted probability that it was serious.
+	column ksi_weight
+		dataType: double
+		isHidden
+		lineageTag: 21ea0c0d-0b34-0f59-a435-83cb04c02478
+		summarizeBy: none
+		sourceColumn: ksi_weight
+
+		annotation SummarizationSetBy = Automatic
+
+	column is_covid_year
+		dataType: boolean
+		isHidden
+		lineageTag: b09d83b1-06b4-05ca-cc50-4f0409e32bd3
+		summarizeBy: none
+		sourceColumn: is_covid_year
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Fact Collision' = m
+		mode: import
+		source =
+				let
+				    Source = Sql.Databases("DESKTOP-RMMOO2D"),
+				    #"Navigation 1" = Source{[Name = "DW_RoadSafety"]}[Data],
+				    #"Navigation 2" = #"Navigation 1"{[Schema = "bi", Item = "vw_Fact_Collision"]}[Data],
+				    #"Removed Other Columns" = Table.SelectColumns(#"Navigation 2", {"time_key", "location_key", "road_key", "conditions_key", "severity_key", "collision_count", "police_attended", "attendance_status", "attendance_sort", "ksi_weight", "is_covid_year"})
+				in
+				    #"Removed Other Columns"
+
+	annotation PBI_ResultType = Table
